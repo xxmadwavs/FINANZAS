@@ -60,7 +60,7 @@
       '<div class="field field--required"><label class="label" for="tf-date">Fecha</label><input class="input" id="tf-date" type="date"></div>' +
       '<div class="field"><label class="label" for="tf-desc">Descripción <span class="meta">(opcional)</span></label><input class="input" id="tf-desc" type="text" maxlength="200" autocomplete="off" placeholder="Ej.: ahorro del mes"></div>' +
       '<div class="tf-flow" id="tf-flow" role="status" aria-live="polite"></div><div id="tf-warn"></div></div>';
-    var foot = '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="tf-save">Guardar transferencia</button></div>';
+    var foot = '<div class="modal__foot"><button type="button" class="btn btn--danger" id="tf-delete" hidden style="margin-right:auto">' + icon('i-delete') + '<span class="btn__label">Eliminar</span></button><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="tf-save">Guardar transferencia</button></div>';
     var d = shell('tf-new', 'tf-new-t', 'Nueva transferencia', body, foot);
     // el formulario envuelve cabecera, cuerpo y pie, igual que «Nuevo movimiento»
     var form = document.createElement('form'); form.id = 'tf-form'; form.noValidate = true; form.style.display = 'contents';
@@ -131,6 +131,7 @@
       }
       $('tf-new-t').textContent = e ? 'Editar transferencia' : 'Nueva transferencia';
       $('tf-save').textContent = e ? 'Guardar cambios' : 'Guardar transferencia';
+      $('tf-delete').hidden = !e;
       $('tf-from').innerHTML = options(acc); $('tf-to').innerHTML = options(acc);
       $('tf-from').value = from; $('tf-to').value = to;
       $('tf-amount').value = e ? A.toInput(e.amount) : ''; $('tf-desc').value = e ? e.description : '';
@@ -163,6 +164,13 @@
       document.dispatchEvent(new CustomEvent('movementschange'));
     });
   }
+
+  // Eliminar desde el formulario de edición: pide confirmación en el diálogo de Movimientos (MovementsUI.remove)
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#tf-delete') || !st.edit || !window.MovementsUI || !window.MovementsUI.remove) return;
+    var x = st.edit; if (dlg && dlg.open) dlg.close();
+    window.MovementsUI.remove({ type: 'transferencia', id: x.id, description: x.description, amount: x.amount, date: x.date });
+  });
 
   /* ---------- Detalle ---------- */
   // item: movimiento de tipo transferencia de Movements.build ({ fromName, toName, amount, date, description })

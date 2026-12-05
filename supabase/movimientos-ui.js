@@ -49,7 +49,8 @@
       '<td class="tx-col-acc">' + cuenta + '</td>' +
       '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td>' +
       '<td class="tx-col-act"><span class="tx-cell-actions">' + (x.type === 'transferencia' ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-detail="' + esc(x.key) + '" aria-label="Ver detalles de la transferencia">' + icon('i-info') + '</button>' : '') +
-      (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-edit="' + esc(x.key) + '" aria-label="Editar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-edit') + '</button>' : '') + '</span></td></tr>';
+      (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-edit="' + esc(x.key) + '" aria-label="Editar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-edit') + '</button>' : '') +
+      (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-delete="' + esc(x.key) + '" aria-label="Eliminar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-delete') + '</button>' : '') + '</span></td></tr>';
   }
   // Resumen del mes: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
   function summaryHtml() {
@@ -99,7 +100,7 @@
       '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div>' +
       '<div id="mv-notes-field" hidden><div class="field"><label class="label" for="mv-notes">Notas</label><textarea class="input textarea" id="mv-notes" rows="3" maxlength="1000" placeholder="Opcional"></textarea></div></div></div>' +
       '</div>' +
-      '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
+      '<div class="modal__foot"><button type="button" class="btn btn--danger" id="mv-delete" hidden style="margin-right:auto">' + icon('i-delete') + '<span class="btn__label">Eliminar</span></button><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
     return d;
@@ -128,6 +129,7 @@
     $('mv-new-t').textContent = editing ? (form.type === 'gasto' ? 'Editar gasto' : 'Editar ingreso') : 'Nuevo movimiento';
     $('mv-type').hidden = !!editing;   // el tipo no se cambia al editar: un gasto sigue siendo gasto
     $('mv-save').textContent = editing ? 'Guardar cambios' : 'Guardar';
+    $('mv-delete').hidden = !editing;
   }
 
   // Ingreso o gasto: cambia el rótulo de la cuenta, las categorías y si se admite fecha futura (las transferencias tienen su propio formulario)
@@ -208,10 +210,57 @@
     });
   });
 
+  /* ---------- Eliminar ---------- */
+  var cdlg = null, pending = null;
+  function confirmDialog() {
+    var d = document.createElement('dialog');
+    d.className = 'modal'; d.id = 'mv-del'; d.setAttribute('aria-labelledby', 'mv-del-t');
+    d.innerHTML = '<div class="modal__head"><h3 class="modal__title" id="mv-del-t">Eliminar movimiento</h3><button type="button" class="btn btn--icon btn--ghost btn--sm" data-close aria-label="Cerrar">' + icon('i-close') + '</button></div>' +
+      '<div class="modal__body"><p id="mv-del-text"></p><p class="meta" id="mv-del-meta"></p></div>' +
+      '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="button" class="btn btn--danger-solid" id="mv-del-ok">Eliminar</button></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    d.querySelector('#mv-del-ok').addEventListener('click', doDelete);
+    return d;
+  }
+  // x: { type, id, description, amount, date }  (de la lista o, al editar, de la fila cargada)
+  function askDelete(x) {
+    if (!x || !x.id || busy) return;
+    if (!cdlg) cdlg = confirmDialog();
+    var tr = x.type === 'transferencia', what = tr ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso';
+    pending = { kind: tr ? 'transferencia' : 'movimiento', id: x.id, done: tr ? 'Transferencia eliminada.' : x.type === 'gasto' ? 'Gasto eliminado.' : 'Ingreso eliminado.' };
+    $('mv-del-t').textContent = tr ? 'Eliminar transferencia' : x.type === 'gasto' ? 'Eliminar gasto' : 'Eliminar ingreso';
+    $('mv-del-text').textContent = '¿Eliminar ' + what + (x.description ? ' «' + x.description + '»' : '') + ' de ' + fmt(x.amount) + ' del ' + dateText(x.date) + '?';
+    $('mv-del-meta').textContent = tr ? 'Desaparecerá de las dos cuentas y sus saldos se recalcularán. Esta acción no se puede deshacer.' : 'El saldo de la cuenta se recalculará. Esta acción no se puede deshacer.';
+    $('mv-del-ok').disabled = false; $('mv-del-ok').textContent = 'Eliminar';
+    cdlg.showModal(); $('mv-del-ok').focus();
+  }
+  function doDelete() {
+    if (busy || !pending) return;
+    var p = pending;
+    busy = true; $('mv-del-ok').disabled = true; $('mv-del-ok').textContent = 'Eliminando…';
+    M.remove(p.kind, p.id).then(function (r) {
+      busy = false; $('mv-del-ok').disabled = false; $('mv-del-ok').textContent = 'Eliminar';
+      if (!r.ok) { UI.toast.error(r.message); return; }
+      pending = null; cdlg.close(); if (dlg.open) dlg.close();
+      UI.toast('success', p.done);
+      document.dispatchEvent(new CustomEvent('movementschange'));
+    });
+  }
+  $('mv-delete').addEventListener('click', function () {
+    var row = form.editRow; if (!row) return;
+    askDelete({ type: row.type, id: row.id, description: row.description, amount: row.amount, date: row.date });
+  });
+  window.MovementsUI.remove = askDelete;
+
   /* ---------- Eventos ---------- */
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit]');
+    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit],[data-mv-delete]');
     if (!t) return;
+    if (t.hasAttribute('data-mv-delete')) {
+      askDelete(data.items.filter(function (x) { return x.key === t.dataset.mvDelete; })[0]);
+      return;
+    }
     if (t.hasAttribute('data-mv-edit')) {
       var it = data.items.filter(function (x) { return x.key === t.dataset.mvEdit; })[0];
       if (it && it.id) openEdit(it.type === 'transferencia' ? 'transferencia' : 'movimiento', it.id);

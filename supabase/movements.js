@@ -41,7 +41,8 @@
     descripcion:   'La base de datos exige descripción en las transferencias. Ejecuta el SQL «F5.5-transferencias» en Supabase. No se ha guardado nada.',
     notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
     carga:         'No se han podido cargar los movimientos.',
-    noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.'
+    noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.',
+    noEliminado:   'No se ha podido eliminar: el movimiento ya no existe o la base de datos no permite borrarlo (falta la política DELETE en Supabase). No se ha borrado nada.'
   };
 
   /* ---------- Lógica pura (se puede probar sin navegador) ---------- */
@@ -358,5 +359,23 @@
     });
   }
 
-  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create, loadOne: loadOne, update: update }, pure);
+  /* Elimina un ingreso, un gasto o una transferencia (una sola fila de movements o de transfers). Los saldos se recalculan solos con la vista
+     account_balances y una transferencia desaparece de sus dos cuentas a la vez. Si no se borra ninguna fila (ya no existe o RLS lo impide) se avisa. */
+  function remove(kind, id) {
+    return run(function () {
+      var Auth = global.Auth;
+      if (!Auth) { var e = new Error(MSG.sesion); e.code = 'PGRST301'; throw e; }
+      if (!id) return { ok: false, message: MSG.noEliminado };
+      return Auth.getSession().then(function (s) {
+        if (!s.ok || !s.user) { var er = new Error(MSG.sesion); er.code = 'PGRST301'; throw er; }
+        var table = kind === 'transferencia' ? 'transfers' : 'movements';
+        return db().from(table).delete().eq('id', id).select('id').then(function (r) {
+          if (r.error) throw r.error;
+          return (r.data || []).length ? { ok: true, id: id, table: table } : { ok: false, message: MSG.noEliminado };
+        });
+      });
+    });
+  }
+
+  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create, loadOne: loadOne, update: update, remove: remove }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);
