@@ -60,7 +60,7 @@
             </div>
           </div>
 
-          <button type="button" class="btn btn--primary" id="new-tx"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Nuevo movimiento</button>
+          <button type="button" class="btn btn--primary" id="new-tx"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg><span class="btn__label">Nuevo movimiento</span></button>
         </div>
       </div>
     </header>
@@ -181,14 +181,30 @@
     </main>
   </div>
 
-  <!-- Navegación inferior (móvil, provisional hasta F2.2) -->
+  <!-- Navegación inferior (hasta 860 px): 4 secciones principales + «Más» -->
   <nav class="bottom-nav" aria-label="Navegación principal">
     <a class="nav__item" href="#inicio" data-nav="inicio"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
     <a class="nav__item" href="#movimientos" data-nav="movimientos"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
     <a class="nav__item" href="#cuentas" data-nav="cuentas"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuentas</a>
     <a class="nav__item" href="#ahorros" data-nav="ahorros"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg>Ahorros</a>
-    <a class="nav__item" href="#" data-static><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-menu"/></svg>Menú</a>
+    <button type="button" class="nav__item" id="more-toggle" data-more aria-haspopup="dialog" aria-controls="more-sheet"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-menu"/></svg>Más</button>
   </nav>
+
+  <!-- Hoja «Más» (móvil/tablet): el resto de secciones. Reutiliza .modal y .nav__item -->
+  <dialog class="modal more-sheet" id="more-sheet" aria-labelledby="more-title">
+    <div class="modal__head">
+      <h3 class="modal__title" id="more-title">Más secciones</h3>
+      <button type="button" class="btn btn--ghost btn--icon btn--sm" id="more-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button>
+    </div>
+    <nav class="modal__body" aria-label="Más secciones">
+      <div class="nav">
+        <a class="nav__item" href="#presupuestos" data-nav="presupuestos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg>Presupuestos</a>
+        <a class="nav__item" href="#informes" data-nav="informes"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg>Informes</a>
+        <a class="nav__item" href="#categorias" data-nav="categorias"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-categories"/></svg>Categorías</a>
+        <a class="nav__item" href="#ajustes" data-nav="ajustes"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-settings"/></svg>Ajustes</a>
+      </div>
+    </nav>
+  </dialog>
 </div>
 
 <script>
@@ -279,6 +295,7 @@
       if (a.dataset.nav === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.querySelectorAll('[data-section]').forEach(function (el) { el.hidden = el.dataset.section !== id; });
+    if (SECONDARY.indexOf(id) > -1) moreBtn.setAttribute('aria-current', 'page'); else moreBtn.removeAttribute('aria-current');
     $('page-title').textContent = cfg.title;
     document.title = cfg.title;
     $('period').hidden = !cfg.period;
@@ -292,7 +309,14 @@
   }
 
   window.addEventListener('hashchange', function () { showSection(routeFromHash(), true); });
-  document.querySelectorAll('.nav__item[data-static]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); }); });
+
+  // Hoja «Más»: abre/cierra, se cierra al elegir una sección, con Escape (nativo) o tocando fuera, y si la ventana pasa a escritorio
+  var sheet = $('more-sheet'), moreBtn = $('more-toggle');
+  var SECONDARY = ['presupuestos', 'informes', 'categorias', 'ajustes'];
+  moreBtn.addEventListener('click', function () { if (!sheet.open) sheet.showModal(); });
+  $('more-close').addEventListener('click', function () { sheet.close(); });
+  sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('a[data-nav]')) sheet.close(); });
+  window.matchMedia('(min-width: 861px)').addEventListener('change', function (m) { if (m.matches && sheet.open) sheet.close(); });
 
   render();
   showSection(routeFromHash(), false);
