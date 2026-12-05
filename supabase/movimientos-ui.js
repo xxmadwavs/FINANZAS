@@ -42,7 +42,7 @@
     var amount = x.type === 'transferencia' ? fmt(x.amount) : fmt(x.signed, true);
     return '<tr class="fi-row ' + m.row + '"><td class="tx-col-date">' + esc(dateText(x.date)) + '</td>' +
       '<td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico">' + icon(ico, 'icon--sm ' + ic) + '</span><span>' + esc(title) + '</span></td>' +
-      '<td class="tx-col-type"><span class="' + m.badge + '">' + t.label + '</span>' + (x.pending ? ' <span class="badge badge--pending">Pendiente</span>' : '') + '</td>' +
+      '<td class="tx-col-type"><span class="' + m.badge + '">' + t.label + '</span>' + (x.pending ? ' <span class="badge badge--pending">Pendiente</span>' : '') + (M.isPlanned(x, today()) ? ' <span class="badge badge--secondary">Previsto</span>' : '') + '</td>' +
       '<td class="tx-col-cat">' + cat + '</td>' +
       '<td class="tx-col-acc">' + cuenta + '</td>' +
       '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td></tr>';
@@ -57,7 +57,9 @@
     else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>No hay movimientos de este tipo en el periodo.</p></div>';
     else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th></tr></thead><tbody>' +
       list.map(rowHtml).join('') + '</tbody></table></div><p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
-    root.innerHTML = '<div class="fi-hist">' + seg + body + '</div>';
+    var pl = f === 'all' || f === 'gasto' ? M.plannedTotal(data.items, today()) : { count: 0 };
+    var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>Gastos previstos este mes: <b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
+    root.innerHTML = '<div class="fi-hist">' + seg + planned + body + '</div>';
   }
 
   /* ---------- Carga ---------- */
@@ -108,7 +110,7 @@
   }
   var HINTS = {
     ingreso: 'Aumenta el saldo de la cuenta. Los intereses bancarios se registran aquí, con la categoría «' + M.INTEREST_CATEGORY + '».',
-    gasto: 'Reduce el saldo de la cuenta.',
+    gasto: 'Reduce el saldo de la cuenta. Con una fecha futura se registra como gasto previsto.',
     transferencia: 'Mueve dinero entre dos de tus cuentas. No cuenta como ingreso ni como gasto.'
   };
   function activeAccounts() { return data.accounts.filter(function (a) { return !a.isArchived; }); }
@@ -119,8 +121,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-mv-type]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.mvType === t)); });
     var tr = t === 'transferencia';
     $('mv-simple').hidden = tr; $('mv-transfer').hidden = !tr; $('mv-hint').textContent = HINTS[t];
-    $('mv-acc-label').textContent = t === 'ingreso' ? 'Cuenta de destino' : 'Cuenta';
-    $('mv-notes-field').hidden = t !== 'ingreso';
+    $('mv-acc-label').textContent = t === 'ingreso' ? 'Cuenta de destino' : 'Cuenta de pago';
+    $('mv-notes-field').hidden = tr;
+    $('mv-date').max = t === 'gasto' ? '' : today();   // solo el gasto admite fecha futura
     if (!tr) {
       var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
       $('mv-cat').innerHTML = options(cats, 'Sin categoría');
@@ -129,7 +132,7 @@
     }
     ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes', 'mv-from', 'mv-to'].forEach(function (id) { setError($(id), ''); });
   }
-  // Token del envío: uno por cada vez que se abre el formulario. Con él, repetir el envío no guarda el ingreso dos veces.
+  // Token del envío: uno por cada vez que se abre el formulario. Con él, repetir el envío no guarda el movimiento dos veces.
   function newRequestId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -147,10 +150,11 @@
     dlg.showModal(); $('mv-amount').focus();
   }
 
-  // «Ingreso de 64,20 € registrado en Santander.» Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
-  function ingresoMessage(v) {
+  // «Ingreso de 64,20 € registrado en Santander.» / «Gasto de 64,20 € registrado en Santander.»
+  // Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
+  function movementMessage(v) {
     var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
-    return 'Ingreso de ' + fmt(v.amount) + ' registrado' + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
+    return (M.isPlanned(v, today()) ? 'Gasto previsto' : M.TYPES[v.type].label) + ' de ' + fmt(v.amount) + (M.isPlanned(v, today()) ? ' para el ' + dateText(v.date) + ', registrado' : ' registrado') + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
   }
   var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes', fromId: 'mv-from', toId: 'mv-to' };
   $('mv-type').addEventListener('click', function (e) { var b = e.target.closest('[data-mv-type]'); if (b) setType(b.dataset.mvType); });
@@ -169,7 +173,7 @@
       busy = false; $('mv-save').disabled = false; $('mv-save').textContent = 'Guardar';
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
-      var msg = v.values.type === 'transferencia' ? 'Transferencia registrada.' : v.values.type === 'gasto' ? 'Gasto registrado.' : ingresoMessage(v.values);
+      var msg = v.values.type === 'transferencia' ? 'Transferencia registrada.' : movementMessage(v.values);
       UI.toast('success', msg);
       document.dispatchEvent(new CustomEvent('movementschange'));
     });

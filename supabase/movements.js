@@ -69,7 +69,7 @@
   }
 
   /* Valida el formulario. i: { type, amount, date, description, accountId, fromId, toId, categoryId, notes, requestId }.
-     notes y requestId solo se usan en ingresos (notas opcionales; requestId = token del envío para no guardarlo dos veces).
+     notes y requestId se usan en ingresos y gastos, no en transferencias (notas opcionales; requestId = token del envío para no guardarlo dos veces).
      accountIds: ids de las cuentas activas. Devuelve { ok, errors, values }. */
   function validate(i, accountIds) {
     var A = global.Accounts, errors = {}, v = {}, ids = accountIds || [];
@@ -83,7 +83,7 @@
     else if (a.value <= 0) errors.amount = 'El importe debe ser mayor que 0. El tipo (ingreso o gasto) ya indica el sentido.';
     else v.amount = a.value;
 
-    var d = A.parseDate(i.date);
+    var d = A.parseDate(i.date, v.type === 'gasto');   // solo los gastos pueden tener fecha futura (gastos previstos)
     if (d.error === 'future') errors.date = 'La fecha no puede ser futura.';
     else if (d.error) errors.date = 'Introduce una fecha válida.';
     else v.date = d.value;
@@ -102,12 +102,10 @@
       if (ids.indexOf(i.accountId) < 0) errors.accountId = 'Elige la cuenta.';
       v.accountId = i.accountId;
       v.categoryId = i.categoryId || null;   // opcional; INTEREST_OPTION se resuelve al guardar
-      if (v.type === 'ingreso') {
-        var notes = String(i.notes || '').trim();
-        if (notes.length > NOTES_MAX) errors.notes = 'Máximo ' + NOTES_MAX + ' caracteres.';
-        else v.notes = notes || null;
-        v.requestId = i.requestId || null;
-      }
+      var notes = String(i.notes || '').trim();   // ingresos y gastos
+      if (notes.length > NOTES_MAX) errors.notes = 'Máximo ' + NOTES_MAX + ' caracteres.';
+      else v.notes = notes || null;
+      v.requestId = i.requestId || null;
     }
     return { ok: !Object.keys(errors).length, errors: errors, values: v };
   }
@@ -118,7 +116,7 @@
       return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description } };
     }
     var row = { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description };
-    if (v.type === 'ingreso' && v.notes) row.notes = v.notes;   // solo si se rellena: sin notas no hace falta la columna
+    if (v.notes) row.notes = v.notes;   // solo si se rellena: sin notas no hace falta la columna
     return { table: 'movements', row: row };
   }
 
@@ -157,6 +155,13 @@
     return items.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i; });
   }
 
+  // Gasto previsto = gasto con fecha posterior a hoy. Total y número de los previstos de una lista (solo lo que el usuario ha registrado).
+  function isPlanned(item, todayIso) { return item.type === 'gasto' && item.date > todayIso; }
+  function plannedTotal(items, todayIso) {
+    var list = (items || []).filter(function (x) { return isPlanned(x, todayIso); });
+    return { count: list.length, total: round2(list.reduce(function (s, x) { return s + x.amount; }, 0)) };
+  }
+
   function matches(item, filter) { return !filter || filter === 'all' || item.type === filter; }
 
   // Opciones del selector de categoría para un tipo. Para ingresos siempre aparece «Intereses bancarios» (si aún no existe se crea al guardar).
@@ -174,7 +179,7 @@
   }
 
   var pure = { TYPES: TYPES, ORDER: ORDER, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
-    validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
+    validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, isPlanned: isPlanned, plannedTotal: plannedTotal, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Movements = pure; return; }
 
@@ -261,7 +266,7 @@
     });
   }
 
-  /* Envío con token (values.requestId, solo ingresos): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
+  /* Envío con token (values.requestId, ingresos y gastos): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
      devuelve ese mismo resultado y NO inserta otra fila (doble clic, doble Intro, reenvío del formulario). Si falló, el token se libera y se puede reintentar. */
   var sent = {};
   function create(values) {
