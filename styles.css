@@ -871,6 +871,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .modal__foot { padding: var(--sp-4) var(--sp-6) var(--sp-6); display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }
 .modal__lead { display: flex; gap: var(--sp-4); padding: var(--sp-6) var(--sp-6) 0; }
 .modal__lead + .modal__body { padding-top: var(--sp-2); }
+/* Formulario «Nuevo movimiento» (F5.2): los campos de la cuenta, categoría y notas se separan como el resto del cuerpo, y si no caben
+   (hoja inferior en móvil) el cuerpo se desplaza en lugar de comprimir los campos. */
+#mv-new .modal__body > * { flex-shrink: 0; }
+#mv-simple:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-4); }
 .modal--wide { width: min(560px, calc(100vw - 2 * var(--sp-4))); }
 .modal--inline { position: static; margin: 0 auto; max-width: 100%; }
 body:has(.modal[open]:not(.modal--inline)) { overflow: hidden; }
