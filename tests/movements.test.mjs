@@ -182,23 +182,25 @@ test('monthRange', () => {
 
 
 /* ---- F5.2: formulario de ingresos ---- */
-test('ingreso: notas opcionales (máx. 1000) y solo en ingresos; el token pasa a values', () => {
+test('ingreso y gasto: notas opcionales (máx. 1000), no en transferencias; el token pasa a values', () => {
   const base = { type: 'ingreso', amount: '1.200,50', date: '2026-12-01', description: 'Factura', accountId: 'S', categoryId: 'c1', requestId: 'tok-1' };
   const v = i => M.validate({ ...base, ...i }, ['S', 'R']);
   assert.ok(v({}).ok); assert.equal(v({}).values.notes, null);
   assert.equal(v({ notes: '  Cliente X  ' }).values.notes, 'Cliente X');
   assert.ok(v({ notes: 'x'.repeat(1001) }).errors.notes); assert.ok(v({ notes: 'x'.repeat(1000) }).ok);
   assert.equal(v({}).values.requestId, 'tok-1');
-  assert.equal(M.validate({ ...base, type: 'gasto', notes: 'no' }, ['S']).values.notes, undefined, 'el gasto no lleva notas');
+  assert.equal(M.validate({ ...base, type: 'gasto', notes: ' sí ' }, ['S']).values.notes, 'sí', 'el gasto también admite notas');
+  assert.equal(M.validate({ type: 'transferencia', amount: '5', date: '2026-12-01', description: 'd', fromId: 'S', toId: 'R', notes: 'no' }, ['S', 'R']).values.notes, undefined, 'la transferencia no lleva notas');
   assert.ok(v({ amount: '0' }).errors.amount); assert.ok(v({ description: ' ' }).errors.description); assert.ok(v({ accountId: 'Z' }).errors.accountId);
 });
 
-test('buildInsert: notes solo si se rellena y solo en ingresos; el token nunca va a la base de datos', () => {
+test('buildInsert: notes solo si se rellena (ingresos y gastos); el token nunca va a la base de datos', () => {
   const ing = (extra) => M.buildInsert({ type: 'ingreso', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', categoryId: null, requestId: 'tok', ...extra }, 'u1').row;
   assert.equal('notes' in ing({ notes: null }), false);
   assert.equal(ing({ notes: 'hola' }).notes, 'hola');
   assert.equal('requestId' in ing({}), false);
-  assert.equal('notes' in M.buildInsert({ type: 'gasto', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', notes: 'x' }, 'u1').row, false);
+  assert.equal(M.buildInsert({ type: 'gasto', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', notes: 'x' }, 'u1').row.notes, 'x');
+  assert.equal('notes' in M.buildInsert({ type: 'gasto', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', notes: null }, 'u1').row, false);
 });
 
 test('create: repetir el mismo envío no duplica el ingreso; si falla, se puede reintentar', async () => {
@@ -235,4 +237,20 @@ test('saldo: un ingreso suma solo a la cuenta elegida y aparece en el historial 
   assert.equal(items.length, 2); assert.ok(items.every(x => x.type === 'ingreso' && x.signed === x.amount));
   assert.equal(items.find(x => x.accountName === 'Revolut').interest, true);
   assert.equal(items.find(x => x.accountName === 'Santander').interest, false);
+});
+
+
+/* ---- F5.3: formulario de gastos ---- */
+test('gasto: el mismo token no duplica el gasto y el saldo baja solo en la cuenta elegida', async () => {
+  const f = fakeSupa(), WM = boot({ Supa: { client: f.client, errorKind: () => null }, Auth: sessionOk }).Movements;
+  const v = WM.validate({ type: 'gasto', amount: '64,20', date: '2026-12-03', description: 'Supermercado', accountId: 'S', categoryId: 'c-ali', notes: 'Compra semanal', requestId: 'g-1' }, ['S', 'R']);
+  assert.ok(v.ok);
+  await Promise.all([WM.create(v.values), WM.create(v.values)]);
+  assert.equal(f.db.movements.length, 1);
+  const m = f.db.movements[0];
+  same([m.type, m.user_id, m.account_id, m.amount, m.notes, m.status], ['gasto', 'u1', 'S', 64.2, 'Compra semanal', 'confirmado']);
+  const bal = {}; ledger(f.db).forEach(r => { bal[r.account_id] = (bal[r.account_id] || 0) + r.signed_amount; });
+  near(bal.S, -64.2); assert.equal(bal.R, undefined);
+  const items = WM.build(ledger(f.db), [{ id: 'c-ali', name: 'Alimentación' }], [{ id: 'S', name: 'Santander' }]);
+  assert.equal(items[0].type, 'gasto'); near(items[0].signed, -64.2);
 });
