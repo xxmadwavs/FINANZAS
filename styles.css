@@ -955,6 +955,8 @@ body:has(.modal[open]:not(.modal--inline)) { overflow: hidden; }
   border-bottom: var(--bw) solid var(--color-border-subtle);
 }
 .sidebar__brand .wordmark { padding: 0; }
+.sidebar__brand a.wordmark { display: flex; align-items: center; flex: 1; height: 100%; text-decoration: none; }   /* toda la franja es pulsable */
+@media (hover: hover) { .sidebar__brand a.wordmark:hover { color: var(--color-text-primary); } }
 .nav--end { margin-top: auto; }
 
 /* Cabecera superior: fija al desplazarse, alineada con el contenido */

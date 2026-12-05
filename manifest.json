@@ -1,0 +1,13 @@
+{
+  "name": "Finanzas",
+  "short_name": "Finanzas",
+  "description": "Gestión de finanzas personales",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": []
+}
