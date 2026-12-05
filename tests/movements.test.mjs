@@ -179,3 +179,60 @@ test('monthRange', () => {
   same(M.monthRange(2026, 11), { from: '2026-12-01', to: '2026-12-31' });
   same(M.monthRange(2028, 1), { from: '2028-02-01', to: '2028-02-29' });
 });
+
+
+/* ---- F5.2: formulario de ingresos ---- */
+test('ingreso: notas opcionales (máx. 1000) y solo en ingresos; el token pasa a values', () => {
+  const base = { type: 'ingreso', amount: '1.200,50', date: '2026-12-01', description: 'Factura', accountId: 'S', categoryId: 'c1', requestId: 'tok-1' };
+  const v = i => M.validate({ ...base, ...i }, ['S', 'R']);
+  assert.ok(v({}).ok); assert.equal(v({}).values.notes, null);
+  assert.equal(v({ notes: '  Cliente X  ' }).values.notes, 'Cliente X');
+  assert.ok(v({ notes: 'x'.repeat(1001) }).errors.notes); assert.ok(v({ notes: 'x'.repeat(1000) }).ok);
+  assert.equal(v({}).values.requestId, 'tok-1');
+  assert.equal(M.validate({ ...base, type: 'gasto', notes: 'no' }, ['S']).values.notes, undefined, 'el gasto no lleva notas');
+  assert.ok(v({ amount: '0' }).errors.amount); assert.ok(v({ description: ' ' }).errors.description); assert.ok(v({ accountId: 'Z' }).errors.accountId);
+});
+
+test('buildInsert: notes solo si se rellena y solo en ingresos; el token nunca va a la base de datos', () => {
+  const ing = (extra) => M.buildInsert({ type: 'ingreso', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', categoryId: null, requestId: 'tok', ...extra }, 'u1').row;
+  assert.equal('notes' in ing({ notes: null }), false);
+  assert.equal(ing({ notes: 'hola' }).notes, 'hola');
+  assert.equal('requestId' in ing({}), false);
+  assert.equal('notes' in M.buildInsert({ type: 'gasto', amount: 5, date: '2026-12-01', description: 'd', accountId: 'S', notes: 'x' }, 'u1').row, false);
+});
+
+test('create: repetir el mismo envío no duplica el ingreso; si falla, se puede reintentar', async () => {
+  const f = fakeSupa(), WM = boot({ Supa: { client: f.client, errorKind: () => null }, Auth: sessionOk }).Movements;
+  const v = WM.validate({ type: 'ingreso', amount: '10', date: '2026-12-01', description: 'x', accountId: 'S', requestId: 'tok-A' }, ['S']).values;
+  const [a, b] = await Promise.all([WM.create(v), WM.create(v)]);          // doble clic / doble Intro
+  assert.equal(a.ok, true); assert.equal(b.ok, true); assert.equal(f.db.movements.length, 1);
+  await WM.create(v);                                                         // reenvío posterior con el mismo token
+  assert.equal(f.db.movements.length, 1);
+  const w = WM.validate({ type: 'ingreso', amount: '10', date: '2026-12-01', description: 'x', accountId: 'S', requestId: 'tok-B' }, ['S']).values;
+  await WM.create(w); assert.equal(f.db.movements.length, 2, 'otro envío (otro token) sí se guarda');
+  const bad = fakeSupa({ failOn: 'movements' }), WB = boot({ Supa: { client: bad.client, errorKind: () => null }, Auth: sessionOk }).Movements;
+  const x = WB.validate({ type: 'ingreso', amount: '5', date: '2026-12-01', description: 'x', accountId: 'S', requestId: 'tok-C' }, ['S']).values;
+  assert.equal((await WB.create(x)).ok, false); assert.equal((await WB.create(x)).ok, false);
+  assert.equal(bad.calls.length, 2, 'tras un fallo el token queda libre para reintentar');
+});
+
+test('create: si falta la columna notes, mensaje claro y nada guardado', async () => {
+  const client = { from() { return { insert() { return { select() { return { single() { return Promise.resolve({ data: null, error: { code: 'PGRST204', message: "Could not find the 'notes' column of 'movements' in the schema cache" } }); } }; } }; } }; } };
+  const WM = boot({ Supa: { client, errorKind: () => null }, Auth: sessionOk }).Movements;
+  const v = WM.validate({ type: 'ingreso', amount: '5', date: '2026-12-01', description: 'x', accountId: 'S', notes: 'n' }, ['S']).values;
+  const r = await WM.create(v);
+  assert.equal(r.ok, false); assert.match(r.message, /F5\.2-notas-ingresos/);
+});
+
+test('saldo: un ingreso suma solo a la cuenta elegida y aparece en el historial como ingreso (con intereses marcados)', () => {
+  const db = { movements: [], transfers: [] }, n = (() => { let k = 0; return () => 'm' + ++k; })();
+  const put = i => { const v = M.validate({ date: '2026-12-02', description: 'x', ...i }, ['S', 'R']); assert.ok(v.ok); const ins = M.buildInsert(v.values, 'u1'); db.movements.push({ id: n(), ...ins.row }); };
+  put({ type: 'ingreso', amount: '2.000', accountId: 'S', categoryId: 'c-pro', description: 'Factura 12', notes: 'Cliente X' });
+  put({ type: 'ingreso', amount: '3,45', accountId: 'R', categoryId: 'c-int', description: 'Intereses nov' });
+  const rows = ledger(db), bal = {}; rows.forEach(r => { bal[r.account_id] = (bal[r.account_id] || 0) + r.signed_amount; });
+  near(bal.S, 2000); near(bal.R, 3.45);
+  const items = M.build(rows, [{ id: 'c-pro', name: 'Ingresos profesionales' }, { id: 'c-int', name: 'Intereses bancarios' }], [{ id: 'S', name: 'Santander' }, { id: 'R', name: 'Revolut' }]);
+  assert.equal(items.length, 2); assert.ok(items.every(x => x.type === 'ingreso' && x.signed === x.amount));
+  assert.equal(items.find(x => x.accountName === 'Revolut').interest, true);
+  assert.equal(items.find(x => x.accountName === 'Santander').interest, false);
+});
