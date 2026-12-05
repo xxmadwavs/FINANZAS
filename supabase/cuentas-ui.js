@@ -2,6 +2,8 @@
    (Santander, Revolut, Trade Republic) y editar cada cuenta: datos generales, estado, condiciones y tipos de interés.
    · Los tipos (TIN/TAE) se registran con su fecha de vigencia y nunca se sobrescriben: cada cambio es una línea nueva del histórico.
    · No se calcula ni se rellena ningún tipo: lo escribe el usuario.
+   F4.3: si existe la vista general (overview-ui.js), ella pinta las tarjetas de las cuentas activas; este archivo conserva la ficha, la edición,
+   las archivadas y la creación de las cuentas iniciales, y le avisa con el evento «accountschange» cada vez que cambian los datos.
    Solo usa componentes de F1 y los estados de F2.5 (App.ui / UI). Los datos van por window.Accounts. */
 (function () {
   'use strict';
@@ -109,7 +111,7 @@
     captureDrafts();
     var active = accounts.filter(function (a) { return !a.isArchived; }), archived = accounts.filter(function (a) { return a.isArchived; }), miss = A.missing(accounts), html = '<div class="layout">';
     if (meta.pending) html += '<div class="notice notice--warning" role="status">' + icon('i-warning') + '<span>Falta ejecutar en Supabase el SQL «F4.2-informacion-cuentas». Hasta entonces no se podrán guardar los datos nuevos de las cuentas ni sus tipos de interés.</span></div>';
-    if (active.length) html += '<section aria-label="Mis cuentas"><div class="grid grid--3">' + active.map(cardHtml).join('') + '</div></section>';
+    if (active.length && !window.AccountsOverviewUI) html += '<section aria-label="Mis cuentas"><div class="grid grid--3">' + active.map(cardHtml).join('') + '</div></section>';
     if (archived.length) {
       html += '<div><button type="button" class="btn btn--secondary btn--sm" data-toggle-archived aria-expanded="' + showArchived + '">' + (showArchived ? 'Ocultar archivadas' : 'Mostrar archivadas (' + archived.length + ')') + '</button></div>';
       if (showArchived) html += '<section aria-label="Cuentas archivadas"><div class="grid grid--3">' + archived.map(cardHtml).join('') + '</div></section>';
@@ -122,7 +124,10 @@
   function failState(r) {
     UI.show('cuentas', 'error', { error: r.network ? 'conexion' : 'carga', text: r.network ? undefined : r.message, onAction: function (a) { if (a === 'retry') load(); } });
   }
-  function apply(r) { accounts = r.data; meta = r.meta || { pending: false }; render(); }
+  function apply(r) {
+    accounts = r.data; meta = r.meta || { pending: false }; render();
+    document.dispatchEvent(new CustomEvent('accountschange', { detail: { accounts: accounts, meta: meta } }));   // F4.3: la vista general se repinta
+  }
   function load() {
     UI.show('cuentas', 'loading', { label: 'Cargando cuentas…' });
     return A.list().then(function (r) {
@@ -359,6 +364,13 @@
   dlgDetail.addEventListener('click', function (e) { var b = e.target.closest('[data-rate]'); if (b) openRate(b.dataset.rate, 'detail'); });
   document.addEventListener('input', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === 'cuentas' && loaded && !busy) refresh(); });
+
+  // F4.3: la vista general abre la ficha y la edición desde sus tarjetas y pide un refresco cuando se registra un movimiento
+  window.CuentasUI = {
+    openDetail: openDetail,
+    openEdit: function (id) { openEdit(id, null); },
+    refresh: function () { return loaded && !busy ? refresh() : Promise.resolve(); }
+  };
 
   // La página privada solo se muestra con sesión válida (guardia de F3.2): se cargan los datos cuando la hay
   UI.show('cuentas', 'loading', { label: 'Cargando cuentas…' });
