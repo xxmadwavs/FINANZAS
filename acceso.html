@@ -16,7 +16,7 @@
     <div class="wordmark">Nombre pendiente</div>
 
     <section class="card" aria-labelledby="auth-title">
-      <form class="state-form" id="auth-form" novalidate>
+      <form class="state-form" id="auth-form" novalidate onsubmit="return false">
         <div>
           <h1 id="auth-title">Iniciar sesión</h1>
           <p class="meta" id="auth-sub">Accede para ver tus finanzas.</p>
@@ -56,6 +56,17 @@
   var form = $('auth-form'), notice = $('auth-notice'), email = $('auth-email'), pass = $('auth-pass'), pass2 = $('auth-pass2'), submit = $('auth-submit');
   var ICONS = { info: 'i-info', success: 'i-check', error: 'i-error', warning: 'i-warning' };
   var ERR_ICON = '<svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>';
+  // Si algún archivo no se ha cargado (p. ej. supabase/auth.js no está en su carpeta), se avisa en vez de quedarse inerte
+  if (!window.Auth) {
+    form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+    submit.disabled = true;
+    notice.className = 'notice notice--error'; notice.setAttribute('role', 'alert');
+    notice.querySelector('use').setAttribute('href', 'sprite.svg#i-error');
+    document.getElementById('auth-notice-title').textContent = 'No se ha podido cargar la página';
+    document.getElementById('auth-notice-text').textContent = 'Falta el archivo supabase/auth.js (o supabase/client.js, supabase/supabase.js). Comprueba que están dentro de la carpeta supabase/ del repositorio.';
+    notice.hidden = false;
+    return;
+  }
   var min = Auth.minPassword;
 
   var MODES = {
