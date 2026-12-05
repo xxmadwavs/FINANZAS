@@ -186,7 +186,8 @@
   function detailHtml(st, x) {
     var r = x.row, m = META[x.type];
     function line(l, v) { return '<div class="item-card__foot"><span>' + l + '</span><span class="text-secondary">' + v + '</span></div>'; }
-    return '<button type="button" class="btn btn--ghost btn--sm" data-fi-back>' + icon('i-back') + '<span class="btn__label">Volver al historial</span></button>' +
+    return '<div class="fi-detail-bar"><button type="button" class="btn btn--ghost btn--sm" data-fi-back>' + icon('i-back') + '<span class="btn__label">Volver al historial</span></button>' +
+      (r.source_id ? '<button type="button" class="btn btn--secondary btn--sm" data-fi-edit>' + icon('i-edit') + '<span class="btn__label">Editar</span></button>' : '') + '</div>' +
       '<div class="item-card" style="gap:var(--sp-2)"><div class="item-card__head"><div class="item-card__title"><span class="icon-box">' + icon(m.ico, m.ic) + '</span><span class="item-card__name">' + esc(r.description || x.cat || TYPES[x.type]) + '</span></div>' +
       amountHtml(Number(r.signed_amount) || 0, 'md', x.pending ? 'pending' : m.tone, true) + '</div>' +
       line('Tipo', '<span class="' + m.badge + '">' + TYPES[x.type] + '</span>') + line('Fecha', esc(dateText(r.occurred_on))) +
@@ -239,10 +240,17 @@
   /* ---------- Eventos ---------- */
   function stOf(el) { var h = el.closest('[data-fi-host]'); return h && states[h.dataset.fiHost]; }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-fi-detail],[data-fi-back],[data-fi-type],[data-fi-clear],[data-fi-more],[data-fi-retry]'); if (!t) return;
+    var t = e.target.closest('[data-fi-detail],[data-fi-back],[data-fi-edit],[data-fi-type],[data-fi-clear],[data-fi-more],[data-fi-retry]'); if (!t) return;
     var st = stOf(t); if (!st) return;
     if (t.hasAttribute('data-fi-detail')) { st.detail = +t.dataset.fiDetail; var x = st.data.items.filter(function (i) { return i.i === st.detail; })[0]; draw(st.account.id); if (x) counterpart(st, x).then(function () { if (st.detail === x.i) draw(st.account.id); }); }
     else if (t.hasAttribute('data-fi-back')) { st.detail = null; draw(st.account.id); }
+    else if (t.hasAttribute('data-fi-edit')) {   // ingreso, gasto o transferencia: se edita la misma operación desde cualquiera de sus cuentas
+      var cur = st.data.items.filter(function (i) { return i.i === st.detail; })[0];
+      if (cur && cur.row.source_id) {
+        if (/^transfer_/.test(cur.type)) { if (global.TransfersUI) global.TransfersUI.edit(cur.row.source_id); }
+        else if (global.MovementsUI) global.MovementsUI.edit('movimiento', cur.row.source_id);
+      }
+    }
     else if (t.hasAttribute('data-fi-type')) { st.filter = t.dataset.fiType; st.shown = SHOW; draw(st.account.id); }
     else if (t.hasAttribute('data-fi-clear')) { st.from = st.to = ''; st.shown = SHOW; draw(st.account.id); }
     else if (t.hasAttribute('data-fi-more')) { st.shown += SHOW; draw(st.account.id); }

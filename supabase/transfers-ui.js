@@ -5,6 +5,8 @@
      se puede consultar desde cualquiera de las dos cuentas. Nunca se escribe en movements: no es ingreso ni gasto.
    · Mientras se escribe se ve cómo quedará cada saldo: «Envía» (origen, −importe) y «Recibe» (destino, +importe), en tono neutro.
    · Al guardar avisa con «movementschange»: Movimientos, la ficha de cuenta y la vista general de Cuentas ya lo escuchan.
+   · Editar (F5.5b): open({ editId }) abre el mismo formulario con los datos de la transferencia. Se modifica la MISMA fila (UPDATE), así que
+     ambas cuentas se recalculan solas. Si una de sus cuentas está archivada sigue apareciendo para no perderla; las demás solo si están activas.
    · Reglas y acceso a datos: window.Movements (validateTransfer / createTransfer). Aquí solo hay interfaz. */
 (function () {
   'use strict';
@@ -12,7 +14,7 @@
   if (!M || !A || !UI) return;
 
   var NBSP = '\u00a0';
-  var st = { accounts: [], requestId: null, busy: false }, dlg = null, dlgDetail = null;
+  var st = { accounts: [], requestId: null, busy: false, edit: null }, dlg = null, dlgDetail = null;
 
   /* ---------- Utilidades de marcado ---------- */
   function $(id) { return document.getElementById(id); }
@@ -24,6 +26,8 @@
   function round2(n) { return Math.round(n * 100) / 100; }
   function byId(id) { return st.accounts.filter(function (a) { return a.id === id; })[0] || null; }
   function active() { return st.accounts.filter(function (a) { return !a.isArchived; }); }
+  // Cuentas que se pueden elegir: las activas y, al editar, las que ya usa la transferencia aunque estén archivadas
+  function choices() { var e = st.edit; return st.accounts.filter(function (a) { return !a.isArchived || (e && (a.id === e.fromId || a.id === e.toId)); }); }
   function newRequestId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -75,7 +79,7 @@
     var s = document.createElement('span'); s.className = 'field__error'; s.id = id; s.innerHTML = icon('i-error', 'icon--xs') + esc(msg);
     input.closest('.field').appendChild(s);
   }
-  function options(list) { return list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name + ' · ' + fmt(a.balance)) + '</option>'; }).join(''); }
+  function options(list) { return list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name + (a.isArchived ? ' (archivada)' : '') + ' · ' + fmt(a.balance)) + '</option>'; }).join(''); }
 
   // Origen y destino nunca pueden ser la misma cuenta: si eliges una que ya está en el otro campo, el otro pasa a una cuenta distinta
   function onChange(e) {
@@ -83,7 +87,7 @@
     if (id === 'tf-from' || id === 'tf-to') {
       var from = $('tf-from'), to = $('tf-to');
       if (from.value === to.value) {
-        var other = id === 'tf-from' ? to : from, alt = active().filter(function (a) { return a.id !== e.target.value; })[0];
+        var other = id === 'tf-from' ? to : from, alt = choices().filter(function (a) { return a.id !== e.target.value; })[0];
         if (alt) other.value = alt.id;
         setError(other, '');
       }
@@ -97,28 +101,40 @@
     if (!dlg) return;
     var from = byId($('tf-from').value), to = byId($('tf-to').value), n = A.parseAmount($('tf-amount').value), ok = !n.error && n.value > 0;
     if (!from || !to) { $('tf-flow').innerHTML = ''; $('tf-warn').innerHTML = ''; return; }
-    var a = ok ? n.value : null, same = from.id === to.id;
+    var a = ok ? n.value : null, same = from.id === to.id, e = st.edit;
+    // Al editar, el saldo actual ya incluye la transferencia original: se parte del saldo SIN ella para calcular el resultado
+    function base(acc) { return e ? acc.balance + (acc.id === e.fromId ? e.amount : 0) - (acc.id === e.toId ? e.amount : 0) : acc.balance; }
+    var fAfter = ok && !same ? round2(base(from) - a) : null, tAfter = ok && !same ? round2(base(to) + a) : null;
     $('tf-flow').innerHTML = flowHtml(
-      { role: 'out', name: from.name, amount: a, before: from.balance, after: ok && !same ? round2(from.balance - a) : null },
-      { role: 'in', name: to.name, amount: a, before: to.balance, after: ok && !same ? round2(to.balance + a) : null });
-    var neg = ok && !same && from.balance - a < 0;
-    $('tf-warn').innerHTML = neg ? '<p class="notice notice--warning" role="status">' + icon('i-warning') + '<span>El saldo de ' + esc(from.name) + ' quedaría en ' + esc(fmt(round2(from.balance - a))) + '. Puedes guardarla igualmente.</span></p>' : '';
+      { role: 'out', name: from.name, amount: a, before: from.balance, after: fAfter },
+      { role: 'in', name: to.name, amount: a, before: to.balance, after: tAfter });
+    $('tf-warn').innerHTML = fAfter != null && fAfter < 0 ? '<p class="notice notice--warning" role="status">' + icon('i-warning') + '<span>El saldo de ' + esc(from.name) + ' quedaría en ' + esc(fmt(fAfter)) + '. Puedes guardarla igualmente.</span></p>' : '';
   }
 
+  // opts: { fromId, toId } para una transferencia nueva con cuentas elegidas · { editId } para modificar una existente
   function open(opts) {
     opts = opts || {};
     if (st.busy) return;
-    return A.list().then(function (r) {
+    return Promise.all([A.list(), opts.editId ? M.loadOne('transferencia', opts.editId) : Promise.resolve(null)]).then(function (res) {
+      var r = res[0], one = res[1];
       if (!r.ok) { UI.toast.error(r.message); return; }
-      st.accounts = r.data;
-      var acc = active();
-      if (acc.length < 2) { UI.toast.warning('Para transferir necesitas al menos dos cuentas activas. Crea o reactiva una en Cuentas.'); return; }
+      if (one && !one.ok) { UI.toast.error(one.message); return; }
+      st.accounts = r.data; st.edit = one ? one.row : null;
+      if (!st.edit && active().length < 2) { UI.toast.warning('Para transferir necesitas al menos dos cuentas activas. Crea o reactiva una en Cuentas.'); return; }
+      var acc = choices();
       if (!dlg) dlg = build();
-      var from = byId(opts.fromId) && !byId(opts.fromId).isArchived ? opts.fromId : acc[0].id;
-      var to = byId(opts.toId) && !byId(opts.toId).isArchived && opts.toId !== from ? opts.toId : (acc.filter(function (a) { return a.id !== from; })[0] || acc[0]).id;
+      var e = st.edit, from, to;
+      if (e) { from = e.fromId; to = e.toId; }
+      else {
+        from = byId(opts.fromId) && !byId(opts.fromId).isArchived ? opts.fromId : acc[0].id;
+        to = byId(opts.toId) && !byId(opts.toId).isArchived && opts.toId !== from ? opts.toId : (acc.filter(function (a) { return a.id !== from; })[0] || acc[0]).id;
+      }
+      $('tf-new-t').textContent = e ? 'Editar transferencia' : 'Nueva transferencia';
+      $('tf-save').textContent = e ? 'Guardar cambios' : 'Guardar transferencia';
       $('tf-from').innerHTML = options(acc); $('tf-to').innerHTML = options(acc);
       $('tf-from').value = from; $('tf-to').value = to;
-      $('tf-amount').value = ''; $('tf-desc').value = ''; $('tf-date').value = A.today(); $('tf-date').max = A.today();
+      $('tf-amount').value = e ? A.toInput(e.amount) : ''; $('tf-desc').value = e ? e.description : '';
+      $('tf-date').value = e ? e.date : A.today(); $('tf-date').max = A.today();
       ['tf-from', 'tf-to', 'tf-amount', 'tf-date', 'tf-desc'].forEach(function (id) { setError($(id), ''); });
       st.requestId = newRequestId();   // un token por apertura: repetir el envío no guarda la transferencia dos veces
       preview();
@@ -132,17 +148,18 @@
     e.preventDefault();
     if (st.busy) return;
     var v = M.validateTransfer({ fromId: $('tf-from').value, toId: $('tf-to').value, amount: $('tf-amount').value, date: $('tf-date').value, description: $('tf-desc').value, requestId: st.requestId },
-      active().map(function (a) { return a.id; }));
+      choices().map(function (a) { return a.id; }));
     var first = null;
     Object.keys(FIELD).forEach(function (k) { var el = $(FIELD[k]); setError(el, v.errors[k] || ''); if (v.errors[k] && !first) first = el; });
     if (!v.ok) { if (first) first.focus(); return; }
+    var editing = st.edit, label = editing ? 'Guardar cambios' : 'Guardar transferencia';
     st.busy = true; $('tf-save').disabled = true; $('tf-save').textContent = 'Guardando…';
-    M.createTransfer(v.values).then(function (r) {
-      st.busy = false; $('tf-save').disabled = false; $('tf-save').textContent = 'Guardar transferencia';
+    (editing ? M.update('transferencia', editing.id, v.values) : M.createTransfer(v.values)).then(function (r) {
+      st.busy = false; $('tf-save').disabled = false; $('tf-save').textContent = label;
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
       var f = byId(v.values.fromId), t = byId(v.values.toId);
-      UI.toast('success', 'Transferencia de ' + fmt(v.values.amount) + ' registrada' + (f && t ? ': ' + f.name + ' → ' + t.name : '') + '.');
+      UI.toast('success', 'Transferencia de ' + fmt(v.values.amount) + (editing ? ' actualizada' : ' registrada') + (f && t ? ': ' + f.name + ' → ' + t.name : '') + '.');
       document.dispatchEvent(new CustomEvent('movementschange'));
     });
   }
@@ -153,8 +170,10 @@
     if (!item || item.type !== 'transferencia') return;
     if (!dlgDetail) {
       dlgDetail = shell('tf-detail', 'tf-detail-t', 'Transferencia', '<div class="modal__body" id="tf-detail-body"></div>',
-        '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cerrar</button></div>');
+        '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cerrar</button><button type="button" class="btn btn--primary" id="tf-detail-edit">Editar</button></div>');
+      $('tf-detail-edit').addEventListener('click', function () { var id = dlgDetail.dataset.tfId; dlgDetail.close(); if (id) open({ editId: id }); });
     }
+    dlgDetail.dataset.tfId = item.id || ''; $('tf-detail-edit').hidden = !item.id;
     function line(l, v) { return '<div class="item-card__foot"><span>' + l + '</span><span class="text-secondary">' + v + '</span></div>'; }
     $('tf-detail-body').innerHTML = '<div class="tf-flow">' + flowHtml({ role: 'out', name: item.fromName, amount: item.amount }, { role: 'in', name: item.toName, amount: item.amount }) + '</div>' +
       '<div class="item-card" style="gap:var(--sp-2)">' + line('Importe', '<span class="amount amount--sm amount--neutral">' + esc(fmt(item.amount)) + '</span>') + line('Fecha', esc(dateText(item.date))) +
@@ -163,7 +182,7 @@
     dlgDetail.showModal();
   }
 
-  window.TransfersUI = { open: open, detail: detail };
+  window.TransfersUI = { open: open, edit: function (id) { return open({ editId: id }); }, detail: detail };
 
   // Botones de la cabecera y de los estados vacíos
   document.addEventListener('click', function (e) { if (e.target.closest('[data-tf-new]')) open(); });

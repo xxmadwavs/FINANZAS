@@ -40,7 +40,8 @@
     tabla:         'Falta una tabla o vista en Supabase (movements, transfers, categories o account_ledger).',
     descripcion:   'La base de datos exige descripción en las transferencias. Ejecuta el SQL «F5.5-transferencias» en Supabase. No se ha guardado nada.',
     notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
-    carga:         'No se han podido cargar los movimientos.'
+    carga:         'No se han podido cargar los movimientos.',
+    noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.'
   };
 
   /* ---------- Lógica pura (se puede probar sin navegador) ---------- */
@@ -128,6 +129,17 @@
     return { table: 'movements', row: row };
   }
 
+  /* Cambios al modificar (v viene de validate / validateTransfer). El tipo, el estado y el propietario NO se tocan: un gasto sigue siendo gasto
+     y una transferencia sigue siendo una sola fila. opts.clearNotes: la columna notes existe, así que se puede vaciar. */
+  function buildUpdate(v, opts) {
+    if (v.type === 'transferencia') {
+      return { table: 'transfers', row: { from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description || null } };
+    }
+    var row = { account_id: v.accountId, occurred_on: v.date, amount: v.amount, category_id: v.categoryId || null, description: v.description };
+    if (v.notes || (opts && opts.clearNotes)) row.notes = v.notes || null;
+    return { table: 'movements', row: row };
+  }
+
   // Quita apuntes repetidos de verdad (misma cuenta, origen, tipo, importe y día).
   function dedupe(rows) {
     var seen = {};
@@ -158,7 +170,7 @@
         else { t.toId = r.account_id; t.toName = acc[r.account_id] || 'Cuenta desconocida'; }
         return;
       }
-      items.push({ key: 'movement:' + (r.source_id || ('x' + n)), type: c.type, direction: null, interest: c.interest, pending: c.pending, date: r.occurred_on,
+      items.push({ key: 'movement:' + (r.source_id || ('x' + n)), id: r.source_id || null, accountId: r.account_id, type: c.type, direction: null, interest: c.interest, pending: c.pending, date: r.occurred_on,
         description: r.description || '', category: catName, amount: round2(amount), signed: round2(signedAmount(c.type, amount)), accountName: acc[r.account_id] || 'Cuenta desconocida' });
     });
     return items.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i; });
@@ -203,7 +215,7 @@
   // Formulario de transferencia: i = { fromId, toId, amount, date, description, requestId }; activeIds = ids de las cuentas activas.
   function validateTransfer(i, activeIds) { return validate(Object.assign({}, i, { type: 'transferencia' }), activeIds); }
 
-  var pure = { TYPES: TYPES, ORDER: ORDER, FORM_TYPES: FORM_TYPES, validateTransfer: validateTransfer, totals: totals, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
+  var pure = { TYPES: TYPES, ORDER: ORDER, FORM_TYPES: FORM_TYPES, validateTransfer: validateTransfer, totals: totals, buildUpdate: buildUpdate, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
     validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, isPlanned: isPlanned, plannedTotal: plannedTotal, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Movements = pure; return; }
@@ -303,5 +315,48 @@
     return p;
   }
 
-  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create }, pure);
+  /* Una fila para editarla. kind: 'movimiento' (ingreso o gasto) | 'transferencia'. Se lee de movements / transfers (no del libro), que tienen todos los campos.
+     { ok, row } con row = { id, type, accountId, amount, date, categoryId, description, notes, status, hasNotes } o { id, fromId, toId, amount, date, description }. */
+  function loadOne(kind, id) {
+    return run(function () {
+      var c = db(), tr = kind === 'transferencia', table = tr ? 'transfers' : 'movements';
+      var base = tr ? 'id,from_account_id,to_account_id,amount,occurred_on,description' : 'id,account_id,type,amount,occurred_on,category_id,description,status';
+      function get(cols) { return c.from(table).select(cols).eq('id', id).limit(1); }
+      return get(tr ? base : base + ',notes').then(function (r) {
+        if (r.error && !tr && (r.error.code === '42703' || r.error.code === 'PGRST204' || /notes/i.test(r.error.message || ''))) return get(base);   // sin columna notes
+        return r;
+      }).then(function (r) {
+        if (r.error) throw r.error;
+        var x = (r.data || [])[0];
+        if (!x) return { ok: false, message: MSG.noEncontrado };
+        if (tr) return { ok: true, row: { id: x.id, fromId: x.from_account_id, toId: x.to_account_id, amount: Number(x.amount), date: x.occurred_on, description: x.description || '' } };
+        return { ok: true, row: { id: x.id, type: x.type === 'gasto' ? 'gasto' : 'ingreso', accountId: x.account_id, amount: Number(x.amount), date: x.occurred_on,
+          categoryId: x.category_id || null, description: x.description || '', notes: x.notes || '', status: x.status, hasNotes: 'notes' in x } };
+      });
+    });
+  }
+
+  /* Guarda los cambios de un ingreso, un gasto o una transferencia (values viene de validate / validateTransfer). Es un UPDATE de una sola fila:
+     los saldos se recalculan solos con la vista account_balances. Si no cambia ninguna fila (ya no existe o RLS lo impide) se avisa. */
+  function update(kind, id, values, opts) {
+    return run(function () {
+      var Auth = global.Auth;
+      if (!Auth) { var e = new Error(MSG.sesion); e.code = 'PGRST301'; throw e; }
+      return Auth.getSession().then(function (s) {
+        if (!s.ok || !s.user) { var er = new Error(MSG.sesion); er.code = 'PGRST301'; throw er; }
+        var v = Object.assign({}, values), tr = kind === 'transferencia';
+        var cat = !tr && v.categoryId === INTEREST_OPTION ? ensureInterestCategory(s.user.id) : Promise.resolve(v.categoryId || null);
+        return cat.then(function (categoryId) {
+          v.categoryId = categoryId;
+          var up = buildUpdate(tr ? Object.assign(v, { type: 'transferencia' }) : v, opts);
+          return db().from(up.table).update(up.row).eq('id', id).select('id').then(function (r) {
+            if (r.error) throw r.error;
+            return (r.data || []).length ? { ok: true, id: id, table: up.table } : { ok: false, message: MSG.noEncontrado };
+          });
+        });
+      });
+    });
+  }
+
+  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create, loadOne: loadOne, update: update }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);

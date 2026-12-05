@@ -1,5 +1,5 @@
 /* Apartado «Movimientos» (F5.1): lista los movimientos del mes elegido identificando su tipo (Ingreso, Gasto, Transferencia)
-   y permite registrar un ingreso o un gasto desde «Nuevo movimiento». Las transferencias tienen su propio formulario (transfers-ui.js, «Nueva transferencia»).
+   y permite registrar un ingreso o un gasto desde «Nuevo movimiento» y modificarlo con el lápiz de cada fila (mismo formulario, F5.5b). Las transferencias tienen su propio formulario (transfers-ui.js, «Nueva transferencia»).
    · Ingreso en verde, Gasto en rojo, Transferencia en el acento neutro y sin signo: no es ingreso ni gasto.
    · Intereses bancarios: son un Ingreso; se distinguen por su categoría (insignia dorada), no por un tipo propio.
    · Reutiliza los componentes de F1 (.table--tx, .segmented, .badge, .modal…) y los estados de F2.5. Los datos van por window.Movements.
@@ -11,7 +11,7 @@
   if (!root || !M || !UI) return;
 
   var NBSP = '\u00a0', SEC = 'movimientos';
-  var data = { items: [], accounts: [], categories: [] }, loaded = false, busy = false, seq = 0, form = { type: 'gasto' };
+  var data = { items: [], accounts: [], categories: [] }, loaded = false, busy = false, seq = 0, form = { type: 'gasto', editId: null, editRow: null };
 
   /* ---------- Utilidades de marcado ---------- */
   function $(id) { return document.getElementById(id); }
@@ -48,7 +48,8 @@
       '<td class="tx-col-cat">' + cat + '</td>' +
       '<td class="tx-col-acc">' + cuenta + '</td>' +
       '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td>' +
-      '<td class="tx-col-act">' + (x.type === 'transferencia' ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-detail="' + esc(x.key) + '" aria-label="Ver detalles de la transferencia">' + icon('i-info') + '</button>' : '') + '</td></tr>';
+      '<td class="tx-col-act"><span class="tx-cell-actions">' + (x.type === 'transferencia' ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-detail="' + esc(x.key) + '" aria-label="Ver detalles de la transferencia">' + icon('i-info') + '</button>' : '') +
+      (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-edit="' + esc(x.key) + '" aria-label="Editar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-edit') + '</button>' : '') + '</span></td></tr>';
   }
   // Resumen del mes: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
   function summaryHtml() {
@@ -64,7 +65,7 @@
     var body;
     if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>No hay movimientos en este periodo.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
     else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>No hay movimientos de este tipo en el periodo.</p></div>';
-    else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Detalles</span></th></tr></thead><tbody>' +
+    else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody>' +
       list.map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml() + '<p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
     var pl = f === 'all' || f === 'gasto' ? M.plannedTotal(data.items, today()) : { count: 0 };
     var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>Gastos previstos este mes: <b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
@@ -121,6 +122,13 @@
     gasto: 'Reduce el saldo de la cuenta. Con una fecha futura se registra como gasto previsto.'
   };
   function activeAccounts() { return data.accounts.filter(function (a) { return !a.isArchived; }); }
+  // Al editar, la cuenta que ya tiene el movimiento sigue disponible aunque esté archivada; las demás solo si están activas
+  function choices() { return data.accounts.filter(function (a) { return !a.isArchived || (form.editRow && a.id === form.editRow.accountId); }); }
+  function setMode(editing) {
+    $('mv-new-t').textContent = editing ? (form.type === 'gasto' ? 'Editar gasto' : 'Editar ingreso') : 'Nuevo movimiento';
+    $('mv-type').hidden = !!editing;   // el tipo no se cambia al editar: un gasto sigue siendo gasto
+    $('mv-save').textContent = editing ? 'Guardar cambios' : 'Guardar';
+  }
 
   // Ingreso o gasto: cambia el rótulo de la cuenta, las categorías y si se admite fecha futura (las transferencias tienen su propio formulario)
   function setType(t) {
@@ -147,11 +155,29 @@
     var acc = activeAccounts();
     if (!acc.length) { UI.toast.warning('Primero necesitas al menos una cuenta activa. Créala en Cuentas.'); return; }
     $('mv-amount').value = ''; $('mv-desc').value = ''; $('mv-notes').value = ''; $('mv-date').value = today(); $('mv-date').max = today();
-    form.requestId = newRequestId();
+    form.requestId = newRequestId(); form.editId = null; form.editRow = null;
     $('mv-acc').innerHTML = options(acc);
-    setType(filter() === 'ingreso' ? 'ingreso' : 'gasto');
+    setType(filter() === 'ingreso' ? 'ingreso' : 'gasto'); setMode(false);
     dlg.showModal(); $('mv-amount').focus();
   }
+
+  /* Modificar un ingreso o un gasto: abre el mismo formulario con los datos guardados (se leen de la tabla movements).
+     kind 'transferencia' se delega en TransfersUI. */
+  function openEdit(kind, id) {
+    if (kind === 'transferencia') { if (window.TransfersUI) window.TransfersUI.edit(id); return; }
+    if (!loaded) { UI.toast.warning('Los movimientos aún se están cargando. Inténtalo de nuevo en un momento.'); return; }
+    return M.loadOne('movimiento', id).then(function (r) {
+      if (!r.ok) { UI.toast.error(r.message); return; }
+      var row = r.row; form.editId = row.id; form.editRow = row; form.requestId = null;
+      $('mv-acc').innerHTML = options(choices());
+      setType(row.type); setMode(true);
+      $('mv-acc').value = row.accountId;
+      $('mv-amount').value = Accounts.toInput(row.amount); $('mv-desc').value = row.description; $('mv-date').value = row.date; $('mv-notes').value = row.notes || '';
+      if (row.categoryId && Array.prototype.some.call($('mv-cat').options, function (o) { return o.value === row.categoryId; })) $('mv-cat').value = row.categoryId;
+      dlg.showModal(); $('mv-amount').focus();
+    });
+  }
+  window.MovementsUI = { edit: openEdit };
 
   // «Ingreso de 64,20 € registrado en Santander.» / «Gasto de 64,20 € registrado en Santander.»
   // Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
@@ -167,24 +193,30 @@
     e.preventDefault();
     if (busy) return;
     var v = M.validate({ type: form.type, amount: $('mv-amount').value, date: $('mv-date').value, description: $('mv-desc').value,
-      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, notes: $('mv-notes').value, requestId: form.requestId }, activeAccounts().map(function (a) { return a.id; }));
+      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, notes: $('mv-notes').value, requestId: form.requestId }, (form.editId ? choices() : activeAccounts()).map(function (a) { return a.id; }));
     var first = null;
     Object.keys(FIELD).forEach(function (k) { var el = $(FIELD[k]); setError(el, v.errors[k] || ''); if (v.errors[k] && !first) first = el; });
     if (!v.ok) { if (first) first.focus(); return; }
+    var editing = form.editId, row = form.editRow, label = editing ? 'Guardar cambios' : 'Guardar';
     busy = true; $('mv-save').disabled = true; $('mv-save').textContent = 'Guardando…';
-    M.create(v.values).then(function (r) {
-      busy = false; $('mv-save').disabled = false; $('mv-save').textContent = 'Guardar';
+    (editing ? M.update('movimiento', editing, v.values, { clearNotes: !!(row && row.hasNotes) }) : M.create(v.values)).then(function (r) {
+      busy = false; $('mv-save').disabled = false; $('mv-save').textContent = label;
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
-      UI.toast('success', movementMessage(v.values));
+      UI.toast('success', editing ? 'Cambios guardados.' : movementMessage(v.values));
       document.dispatchEvent(new CustomEvent('movementschange'));
     });
   });
 
   /* ---------- Eventos ---------- */
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail]');
+    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit]');
     if (!t) return;
+    if (t.hasAttribute('data-mv-edit')) {
+      var it = data.items.filter(function (x) { return x.key === t.dataset.mvEdit; })[0];
+      if (it && it.id) openEdit(it.type === 'transferencia' ? 'transferencia' : 'movimiento', it.id);
+      return;
+    }
     if (t.hasAttribute('data-mv-new')) { openNew(); return; }
     if (t.hasAttribute('data-mv-detail')) {
       var item = data.items.filter(function (x) { return x.key === t.dataset.mvDetail; })[0];
