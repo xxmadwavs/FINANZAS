@@ -12,6 +12,9 @@
 
   <link rel="stylesheet" href="styles.css">
   <link rel="manifest" href="manifest.json">
+  <!-- Página privada (F3.2): se mantiene oculta hasta comprobar que hay una sesión válida -->
+  <style>html.auth-pending body { visibility: hidden; }</style>
+  <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body>
 <div class="app app--shell">
@@ -178,6 +181,21 @@
             <span class="meta">Espacio reservado para el contenido de esta sección</span>
           </section>
         </div>
+        <div class="layout">
+          <section class="card card--stack col-12" aria-labelledby="cuenta-title">
+            <span class="label" id="cuenta-title">Cuenta</span>
+            <p class="meta" id="cuenta-email"></p>
+            <div><button type="button" class="btn btn--secondary btn--sm" id="cuenta-salir">Cerrar sesión</button></div>
+          </section>
+        </div>
+        <div class="layout">
+          <section class="card card--stack col-12" aria-labelledby="supa-title">
+            <span class="label" id="supa-title">Conexión con Supabase</span>
+            <p class="status" id="supa-status" role="status"></p>
+            <p class="meta" id="supa-detail"></p>
+            <div><button type="button" class="btn btn--secondary btn--sm" id="supa-check">Comprobar conexión</button></div>
+          </section>
+        </div>
       </div>
     </main>
   </div>
@@ -208,6 +226,21 @@
   </dialog>
 </div>
 
+<script src="config.js"></script>
+<script src="supabase/supabase.js"></script>
+<script src="supabase/client.js"></script>
+<script src="supabase/auth.js"></script>
+<script>
+/* Guardia de sesión (F3.2): sin sesión válida no se muestra nada y se redirige al acceso. */
+(function () {
+  var root = document.documentElement;
+  function go(url) { location.replace(url); }
+  if (!window.Auth) { go('acceso.html'); return; }
+  Auth.guard().then(function (r) { if (r.ok) root.classList.remove('auth-pending'); else go(r.to); });
+  Auth.onChange(function (event) { if (event === 'SIGNED_OUT') go('acceso.html'); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });   // «atrás» tras cerrar sesión
+})();
+</script>
 <script src="states.js"></script>
 <script>
 (function () {
@@ -391,5 +424,7 @@
   showSection(routeFromHash(), false);
 })();
 </script>
+<script src="supabase/diagnostico.js"></script>
+<script src="supabase/cuenta.js"></script>
 </body>
 </html>

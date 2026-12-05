@@ -19,53 +19,195 @@
       <form class="state-form" id="auth-form" novalidate>
         <div>
           <h1 id="auth-title">Iniciar sesión</h1>
-          <p class="meta">Accede para ver tus finanzas.</p>
+          <p class="meta" id="auth-sub">Accede para ver tus finanzas.</p>
         </div>
 
-        <div class="field field--required">
+        <div class="notice notice--info" id="auth-notice" role="status" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg><span><span class="notice__title" id="auth-notice-title"></span><span id="auth-notice-text"></span></span></div>
+
+        <div class="field field--required" id="f-email">
           <label class="label" for="auth-email">Correo electrónico</label>
           <input class="input" id="auth-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre@correo.com">
         </div>
-        <div class="field field--required">
-          <label class="label" for="auth-pass">Contraseña</label>
+        <div class="field field--required" id="f-pass">
+          <label class="label" for="auth-pass" id="auth-pass-label">Contraseña</label>
           <input class="input" id="auth-pass" type="password" autocomplete="current-password">
         </div>
+        <div class="field field--required" id="f-pass2" style="display:none" hidden>
+          <label class="label" for="auth-pass2">Repite la contraseña</label>
+          <input class="input" id="auth-pass2" type="password" autocomplete="new-password">
+        </div>
 
-        <div class="notice notice--info" id="auth-notice" role="status" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg><span><span class="notice__title">Acceso no disponible todavía</span>El inicio de sesión se activará más adelante. Mientras tanto, puedes entrar a la aplicación.</span></div>
-
-        <button type="submit" class="btn btn--primary btn--lg btn--block">Iniciar sesión</button>
-        <a class="btn btn--ghost btn--block" href="index.html#inicio">Ir a Inicio</a>
+        <button type="submit" class="btn btn--primary btn--lg btn--block" id="auth-submit">Iniciar sesión</button>
+        <button type="button" class="btn btn--ghost btn--block" id="auth-alt1"></button>
+        <button type="button" class="btn btn--ghost btn--block" id="auth-alt2"></button>
       </form>
     </section>
   </div>
 </main>
+<script src="config.js"></script>
+<script src="supabase/supabase.js"></script>
+<script src="supabase/client.js"></script>
+<script src="supabase/auth.js"></script>
 <script>
-/* Solo estructura visual: valida el formato de los campos y no envía nada a ningún sitio (sin autenticación ni Supabase). */
+/* Acceso (F3.2): iniciar sesión, crear cuenta, recuperar contraseña y elegir una nueva.
+   Las contraseñas solo viajan a Supabase Auth; aquí no se guardan. Una sola página con cuatro modos (?modo=registro|recuperar|nueva). */
 (function () {
-  var form = document.getElementById('auth-form'), notice = document.getElementById('auth-notice');
-  var email = document.getElementById('auth-email'), pass = document.getElementById('auth-pass');
-  var ICON = '<svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>';
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('auth-form'), notice = $('auth-notice'), email = $('auth-email'), pass = $('auth-pass'), pass2 = $('auth-pass2'), submit = $('auth-submit');
+  var ICONS = { info: 'i-info', success: 'i-check', error: 'i-error', warning: 'i-warning' };
+  var ERR_ICON = '<svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>';
+  var min = Auth.minPassword;
+
+  var MODES = {
+    login:    { title: 'Iniciar sesión',        sub: 'Accede para ver tus finanzas.',                             submit: 'Iniciar sesión',        busy: 'Entrando…',       alt: [['recuperar', '¿Has olvidado tu contraseña?'], ['registro', 'Crear una cuenta']] },
+    registro: { title: 'Crear cuenta',          sub: 'Usa tu correo y una contraseña de al menos ' + min + ' caracteres.', submit: 'Crear cuenta',          busy: 'Creando cuenta…', alt: [['login', 'Ya tengo cuenta: iniciar sesión']] },
+    recuperar:{ title: 'Recuperar contraseña',  sub: 'Te enviaremos un enlace para elegir una nueva.',            submit: 'Enviar enlace',         busy: 'Enviando…',       alt: [['login', 'Volver a iniciar sesión']] },
+    nueva:    { title: 'Nueva contraseña',      sub: 'Elige una contraseña de al menos ' + min + ' caracteres.',  submit: 'Guardar contraseña',    busy: 'Guardando…',      alt: [] }
+  };
+  var mode = 'login', busy = false;
+
+  function show(el, on) { el.hidden = !on; el.style.display = on ? '' : 'none'; }
 
   function setError(input, msg) {
     var field = input.closest('.field'), err = field.querySelector('.field__error');
     if (!msg) { if (err) err.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); return; }
     if (!err) { err = document.createElement('span'); err.className = 'field__error'; err.id = input.id + '-e'; field.appendChild(err); }
-    err.innerHTML = ICON + msg;
+    err.innerHTML = ERR_ICON + msg;
     input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', err.id);
   }
-  function check() {
-    var e = email.value.trim(), eMsg = !e ? 'Introduce tu correo electrónico.' : (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? 'Introduce un correo electrónico válido.' : '');
-    var pMsg = !pass.value ? 'Introduce tu contraseña.' : '';
-    setError(email, eMsg); setError(pass, pMsg);
-    return eMsg ? email : (pMsg ? pass : null);
+  function clearErrors() { [email, pass, pass2].forEach(function (i) { setError(i, ''); }); }
+
+  function say(type, title, text) {
+    if (!type) { notice.hidden = true; return; }
+    notice.className = 'notice notice--' + type;
+    notice.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    notice.querySelector('use').setAttribute('href', 'sprite.svg#' + ICONS[type]);
+    $('auth-notice-title').textContent = title || '';
+    $('auth-notice-title').style.display = title ? '' : 'none';
+    $('auth-notice-text').textContent = text || '';
+    notice.hidden = false;
   }
-  [email, pass].forEach(function (i) { i.addEventListener('input', function () { setError(i, ''); notice.hidden = true; }); });
+
+  function setBusy(on) {
+    busy = on;
+    submit.disabled = on; form.setAttribute('aria-busy', String(on));
+    submit.textContent = on ? MODES[mode].busy : MODES[mode].submit;
+  }
+
+  function setMode(m, opts) {
+    opts = opts || {};
+    mode = m;
+    var d = MODES[m];
+    $('auth-title').textContent = d.title; $('auth-sub').textContent = d.sub; document.title = d.title;
+    submit.textContent = d.submit;
+    show($('f-email'), m !== 'nueva');
+    show($('f-pass'), m !== 'recuperar');
+    show($('f-pass2'), m === 'registro' || m === 'nueva');
+    $('auth-pass-label').textContent = m === 'nueva' ? 'Nueva contraseña' : 'Contraseña';
+    pass.autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    ['auth-alt1', 'auth-alt2'].forEach(function (id, i) {
+      var b = $(id), a = d.alt[i];
+      b.hidden = !a; b.style.display = a ? '' : 'none';
+      if (a) { b.textContent = a[1]; b.dataset.mode = a[0]; }
+    });
+    if (!opts.keepValues) { pass.value = ''; pass2.value = ''; }
+    clearErrors();
+    if (opts.notice) say(opts.notice[0], opts.notice[1], opts.notice[2]); else say(null);
+    try { history.replaceState(null, '', m === 'login' ? 'acceso.html' : 'acceso.html?modo=' + m); } catch (e) {}
+    if (opts.focus !== false) { (m === 'nueva' ? pass : email).focus(); }
+  }
+
+  [email, pass, pass2].forEach(function (i) { i.addEventListener('input', function () { setError(i, ''); if (notice.getAttribute('role') === 'alert') say(null); }); });
+  ['auth-alt1', 'auth-alt2'].forEach(function (id) {
+    $(id).addEventListener('click', function () { if (!busy) setMode($(id).dataset.mode, { keepValues: true }); });
+  });
+
+  function validate() {
+    clearErrors();
+    var bad = null, eMsg = '', pMsg = '', p2Msg = '';
+    if (mode !== 'nueva') eMsg = Auth.checkEmail(email.value);
+    if (mode === 'login') pMsg = pass.value ? '' : 'Introduce tu contraseña.';
+    else if (mode !== 'recuperar') pMsg = Auth.checkPassword(pass.value);
+    if (!pMsg && (mode === 'registro' || mode === 'nueva')) p2Msg = pass2.value !== pass.value ? 'Las contraseñas no coinciden.' : '';
+    if (eMsg) { setError(email, eMsg); bad = bad || email; }
+    if (pMsg) { setError(pass, pMsg); bad = bad || pass; }
+    if (p2Msg) { setError(pass2, p2Msg); bad = bad || pass2; }
+    return bad;
+  }
+
+  function goHome() { location.replace(Auth.pages.home); }
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var bad = check();
-    if (bad) { notice.hidden = true; bad.focus(); return; }
-    notice.hidden = false;
+    if (busy) return;
+    say(null);
+    var bad = validate();
+    if (bad) { bad.focus(); return; }
+    if (!Auth.available) { say('error', 'Acceso no disponible', Auth.messages.sinConfigurar); return; }
+    var addr = email.value.trim(), done;
+    setBusy(true);
+
+    if (mode === 'login') done = Auth.signIn(addr, pass.value).then(function (r) {
+      if (r.ok) return goHome();
+      say('error', 'No se ha podido iniciar sesión', r.message); pass.value = ''; pass.focus();
+    });
+    else if (mode === 'registro') done = Auth.signUp(addr, pass.value).then(function (r) {
+      if (!r.ok) { say('error', 'No se ha podido crear la cuenta', r.message); return; }
+      if (r.status === 'signed-in') return goHome();
+      setMode('login', { notice: ['success', 'Cuenta creada', 'Te hemos enviado un correo a ' + addr + '. Confirma tu dirección con el enlace y después inicia sesión.'], focus: false });
+      email.value = addr;
+    });
+    else if (mode === 'recuperar') done = Auth.resetPassword(addr).then(function (r) {
+      if (!r.ok) { say('error', 'No se ha podido enviar el enlace', r.message); return; }
+      // Mismo mensaje exista o no la cuenta, para no revelar qué correos están registrados
+      setMode('login', { notice: ['success', 'Revisa tu correo', 'Si existe una cuenta con ' + addr + ', recibirás un enlace para elegir una nueva contraseña. Puede tardar unos minutos.'], focus: false });
+      email.value = addr;
+    });
+    else done = Auth.updatePassword(pass.value).then(function (r) {
+      if (r.ok) return goHome();
+      if (r.expired) { setMode('recuperar', { notice: ['error', 'Enlace no válido', r.message] }); return; }
+      say('error', 'No se ha podido cambiar la contraseña', r.message);
+    });
+
+    done.then(function () { setBusy(false); }, function () { setBusy(false); });
   });
+
+  /* ---------- Arranque ---------- */
+  var q = new URLSearchParams(location.search).get('modo');
+  var wanted = MODES[q] ? q : 'login';
+  var fromRecovery = Auth.link.type === 'recovery';
+  if (fromRecovery) wanted = 'nueva';
+
+  if (!Auth.available) {
+    setMode(wanted === 'nueva' ? 'login' : wanted, { focus: false });
+    say('error', 'Acceso no disponible', Auth.messages.sinConfigurar);
+    submit.disabled = true;
+    return;
+  }
+
+  if (Auth.link.error) {
+    setMode('recuperar', { focus: false, notice: ['error', 'Enlace no válido', Auth.messages.enlaceCaducado] });
+  } else {
+    setMode(wanted, { focus: false });
+  }
+
+  // Sesión válida → Inicio (salvo si se está eligiendo una nueva contraseña desde el enlace del correo)
+  Auth.getSession().then(function (r) {
+    if (r.ok && r.session) {
+      if (mode === 'nueva' && (fromRecovery || wanted === 'nueva')) { email.blur(); pass.focus(); return; }
+      return goHome();
+    }
+    if (!r.ok) { say('error', 'Sin conexión', r.message); return; }
+    if (mode === 'nueva') setMode('recuperar', { notice: ['error', 'Enlace no válido', Auth.messages.enlaceCaducado] });
+    else email.focus();
+  });
+
+  Auth.onChange(function (event) {
+    if (event === 'PASSWORD_RECOVERY' && mode !== 'nueva') setMode('nueva');
+  });
+
+  // Si se vuelve con «atrás» desde Inicio ya con la sesión cerrada (o abierta), se revisa de nuevo
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 })();
 </script>
 </body>
