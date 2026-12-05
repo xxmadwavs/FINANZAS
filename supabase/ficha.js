@@ -191,7 +191,9 @@
       amountHtml(Number(r.signed_amount) || 0, 'md', x.pending ? 'pending' : m.tone, true) + '</div>' +
       line('Tipo', '<span class="' + m.badge + '">' + TYPES[x.type] + '</span>') + line('Fecha', esc(dateText(r.occurred_on))) +
       line('Estado', x.pending ? '<span class="badge badge--pending">Pendiente · no suma en los totales</span>' : esc(r.status || 'Confirmado')) +
-      line('Cuenta', esc(st.account.name)) + (/^transfer_/.test(x.type) ? line(x.type === 'transfer_in' ? 'Cuenta de origen' : 'Cuenta de destino', esc(x.other || 'No disponible')) : '') +
+      (/^transfer_/.test(x.type)
+        ? line('Cuenta que envía', esc(x.type === 'transfer_out' ? st.account.name + ' (esta cuenta)' : x.other || 'No disponible')) + line('Cuenta que recibe', esc(x.type === 'transfer_in' ? st.account.name + ' (esta cuenta)' : x.other || 'No disponible'))
+        : line('Cuenta', esc(st.account.name))) +
       line('Categoría', esc(x.cat || 'Sin categoría')) + line('Descripción', esc(r.description || 'Sin descripción')) + line('Origen del apunte', esc(r.source || 'Sin indicar')) + '</div>' +
       (/^transfer_/.test(x.type) ? '<p class="meta">Las transferencias mueven dinero entre cuentas propias: cambian el saldo, pero no son ingresos ni gastos.</p>' : '') +
       (x.type === 'interest' ? '<p class="meta">Los intereses se muestran aparte de los ingresos.</p>' : '');

@@ -1,5 +1,5 @@
 /* Apartado «Movimientos» (F5.1): lista los movimientos del mes elegido identificando su tipo (Ingreso, Gasto, Transferencia)
-   y permite registrar uno nuevo desde «Nuevo movimiento».
+   y permite registrar un ingreso o un gasto desde «Nuevo movimiento». Las transferencias tienen su propio formulario (transfers-ui.js, «Nueva transferencia»).
    · Ingreso en verde, Gasto en rojo, Transferencia en el acento neutro y sin signo: no es ingreso ni gasto.
    · Intereses bancarios: son un Ingreso; se distinguen por su categoría (insignia dorada), no por un tipo propio.
    · Reutiliza los componentes de F1 (.table--tx, .segmented, .badge, .modal…) y los estados de F2.5. Los datos van por window.Movements.
@@ -36,7 +36,9 @@
   function rowHtml(x) {
     var m = META[x.type], t = M.TYPES[x.type], ico = x.interest ? 'i-interest' : m.ico, ic = x.interest ? 'icon--income' : m.ic;
     var title = x.description || (x.type === 'transferencia' ? 'Transferencia' : x.category || t.label);
-    var cuenta = x.type === 'transferencia' ? esc(x.fromName || '—') + ' → ' + esc(x.toName || '—') : esc(x.accountName);
+    var cuenta = x.type === 'transferencia'
+      ? '<span class="tf-route"><span><span class="visually-hidden">Envía: </span>' + esc(x.fromName || '—') + '</span><span aria-hidden="true">→</span><span><span class="visually-hidden">Recibe: </span>' + esc(x.toName || '—') + '</span></span>'
+      : esc(x.accountName);
     var cat = x.interest ? '<span class="badge badge--warning">' + esc(x.category) + '</span>' : esc(x.category || '—');
     var tone = x.pending ? 'pending' : m.tone;
     var amount = x.type === 'transferencia' ? fmt(x.amount) : fmt(x.signed, true);
@@ -45,7 +47,14 @@
       '<td class="tx-col-type"><span class="' + m.badge + '">' + t.label + '</span>' + (x.pending ? ' <span class="badge badge--pending">Pendiente</span>' : '') + (M.isPlanned(x, today()) ? ' <span class="badge badge--secondary">Previsto</span>' : '') + '</td>' +
       '<td class="tx-col-cat">' + cat + '</td>' +
       '<td class="tx-col-acc">' + cuenta + '</td>' +
-      '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td></tr>';
+      '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td>' +
+      '<td class="tx-col-act">' + (x.type === 'transferencia' ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-detail="' + esc(x.key) + '" aria-label="Ver detalles de la transferencia">' + icon('i-info') + '</button>' : '') + '</td></tr>';
+  }
+  // Resumen del mes: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
+  function summaryHtml() {
+    var t = M.totals(data.items);
+    return '<p class="meta" id="mv-summary">Ingresos <b class="num">' + fmt(t.income) + '</b> · Gastos <b class="num">' + fmt(t.expense) + '</b> · Balance <b class="num">' + fmt(t.net, true) + '</b>' +
+      (t.transfers ? ' · Transferencias entre cuentas <b class="num">' + fmt(t.transferred) + '</b> (no cuentan como ingreso ni gasto)' : '') + '</p>';
   }
   function render() {
     var f = filter(), list = data.items.filter(function (x) { return M.matches(x, f); });
@@ -53,10 +62,10 @@
       return '<button type="button" data-mv-filter="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + '</button>';
     }).join('') + '</div>';
     var body;
-    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>No hay movimientos en este periodo.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button></div></div>';
+    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>No hay movimientos en este periodo.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
     else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>No hay movimientos de este tipo en el periodo.</p></div>';
-    else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th></tr></thead><tbody>' +
-      list.map(rowHtml).join('') + '</tbody></table></div><p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
+    else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Detalles</span></th></tr></thead><tbody>' +
+      list.map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml() + '<p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
     var pl = f === 'all' || f === 'gasto' ? M.plannedTotal(data.items, today()) : { count: 0 };
     var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>Gastos previstos este mes: <b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
     root.innerHTML = '<div class="fi-hist">' + seg + planned + body + '</div>';
@@ -80,7 +89,7 @@
     d.innerHTML = '<form id="mv-new-form" novalidate style="display:contents">' +
       '<div class="modal__head"><h3 class="modal__title" id="mv-new-t">Nuevo movimiento</h3><button type="button" class="btn btn--icon btn--ghost btn--sm" data-close aria-label="Cerrar">' + icon('i-close') + '</button></div>' +
       '<div class="modal__body"><div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento" id="mv-type">' +
-      M.ORDER.map(function (t) { return '<button type="button" data-mv-type="' + t + '" aria-pressed="false">' + M.TYPES[t].label + '</button>'; }).join('') + '</div>' +
+      M.FORM_TYPES.map(function (t) { return '<button type="button" data-mv-type="' + t + '" aria-pressed="false">' + M.TYPES[t].label + '</button>'; }).join('') + '</div>' +
       '<p class="field__hint" id="mv-hint"></p>' +
       '<div class="field field--required"><label class="label" for="mv-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="mv-amount" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="input-affix__suffix">€</span></div></div>' +
       '<div class="field field--required"><label class="label" for="mv-desc">Descripción</label><input class="input" id="mv-desc" type="text" maxlength="200" autocomplete="off" placeholder="Ej.: supermercado"></div>' +
@@ -88,8 +97,7 @@
       '<div id="mv-simple"><div class="field field--required"><label class="label" for="mv-acc" id="mv-acc-label">Cuenta</label><select class="select" id="mv-acc"></select></div>' +
       '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div>' +
       '<div id="mv-notes-field" hidden><div class="field"><label class="label" for="mv-notes">Notas</label><textarea class="input textarea" id="mv-notes" rows="3" maxlength="1000" placeholder="Opcional"></textarea></div></div></div>' +
-      '<div id="mv-transfer" hidden><div class="field field--required"><label class="label" for="mv-from">Cuenta de origen</label><select class="select" id="mv-from"></select></div>' +
-      '<div class="field field--required"><label class="label" for="mv-to">Cuenta de destino</label><select class="select" id="mv-to"></select></div></div></div>' +
+      '</div>' +
       '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
@@ -110,27 +118,23 @@
   }
   var HINTS = {
     ingreso: 'Aumenta el saldo de la cuenta. Los intereses bancarios se registran aquí, con la categoría «' + M.INTEREST_CATEGORY + '».',
-    gasto: 'Reduce el saldo de la cuenta. Con una fecha futura se registra como gasto previsto.',
-    transferencia: 'Mueve dinero entre dos de tus cuentas. No cuenta como ingreso ni como gasto.'
+    gasto: 'Reduce el saldo de la cuenta. Con una fecha futura se registra como gasto previsto.'
   };
   function activeAccounts() { return data.accounts.filter(function (a) { return !a.isArchived; }); }
 
-  // Muestra solo lo que corresponde al tipo elegido
+  // Ingreso o gasto: cambia el rótulo de la cuenta, las categorías y si se admite fecha futura (las transferencias tienen su propio formulario)
   function setType(t) {
     form.type = t;
     Array.prototype.forEach.call(document.querySelectorAll('[data-mv-type]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.mvType === t)); });
-    var tr = t === 'transferencia';
-    $('mv-simple').hidden = tr; $('mv-transfer').hidden = !tr; $('mv-hint').textContent = HINTS[t];
+    $('mv-hint').textContent = HINTS[t];
     $('mv-acc-label').textContent = t === 'ingreso' ? 'Cuenta de destino' : 'Cuenta de pago';
-    $('mv-notes-field').hidden = tr;
+    $('mv-notes-field').hidden = false;
     $('mv-date').max = t === 'gasto' ? '' : today();   // solo el gasto admite fecha futura
-    if (!tr) {
-      var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
-      $('mv-cat').innerHTML = options(cats, 'Sin categoría');
-      $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
-      $('mv-cat-hint').textContent = t === 'ingreso' ? 'Elige «' + M.INTEREST_CATEGORY + '» para intereses del banco.' : '';
-    }
-    ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes', 'mv-from', 'mv-to'].forEach(function (id) { setError($(id), ''); });
+    var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
+    $('mv-cat').innerHTML = options(cats, 'Sin categoría');
+    $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
+    $('mv-cat-hint').textContent = t === 'ingreso' ? 'Elige «' + M.INTEREST_CATEGORY + '» para intereses del banco.' : '';
+    ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes'].forEach(function (id) { setError($(id), ''); });
   }
   // Token del envío: uno por cada vez que se abre el formulario. Con él, repetir el envío no guarda el movimiento dos veces.
   function newRequestId() {
@@ -144,9 +148,8 @@
     if (!acc.length) { UI.toast.warning('Primero necesitas al menos una cuenta activa. Créala en Cuentas.'); return; }
     $('mv-amount').value = ''; $('mv-desc').value = ''; $('mv-notes').value = ''; $('mv-date').value = today(); $('mv-date').max = today();
     form.requestId = newRequestId();
-    ['mv-acc', 'mv-from', 'mv-to'].forEach(function (id) { $(id).innerHTML = options(acc); });
-    $('mv-to').value = acc.length > 1 ? acc[1].id : acc[0].id;
-    var f = filter(); setType(f === 'ingreso' || f === 'transferencia' ? f : 'gasto');
+    $('mv-acc').innerHTML = options(acc);
+    setType(filter() === 'ingreso' ? 'ingreso' : 'gasto');
     dlg.showModal(); $('mv-amount').focus();
   }
 
@@ -156,7 +159,7 @@
     var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
     return (M.isPlanned(v, today()) ? 'Gasto previsto' : M.TYPES[v.type].label) + ' de ' + fmt(v.amount) + (M.isPlanned(v, today()) ? ' para el ' + dateText(v.date) + ', registrado' : ' registrado') + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
   }
-  var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes', fromId: 'mv-from', toId: 'mv-to' };
+  var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes' };
   $('mv-type').addEventListener('click', function (e) { var b = e.target.closest('[data-mv-type]'); if (b) setType(b.dataset.mvType); });
   dlg.addEventListener('input', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
   dlg.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
@@ -164,7 +167,7 @@
     e.preventDefault();
     if (busy) return;
     var v = M.validate({ type: form.type, amount: $('mv-amount').value, date: $('mv-date').value, description: $('mv-desc').value,
-      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, notes: $('mv-notes').value, requestId: form.requestId, fromId: $('mv-from').value, toId: $('mv-to').value }, activeAccounts().map(function (a) { return a.id; }));
+      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, notes: $('mv-notes').value, requestId: form.requestId }, activeAccounts().map(function (a) { return a.id; }));
     var first = null;
     Object.keys(FIELD).forEach(function (k) { var el = $(FIELD[k]); setError(el, v.errors[k] || ''); if (v.errors[k] && !first) first = el; });
     if (!v.ok) { if (first) first.focus(); return; }
@@ -173,17 +176,21 @@
       busy = false; $('mv-save').disabled = false; $('mv-save').textContent = 'Guardar';
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
-      var msg = v.values.type === 'transferencia' ? 'Transferencia registrada.' : movementMessage(v.values);
-      UI.toast('success', msg);
+      UI.toast('success', movementMessage(v.values));
       document.dispatchEvent(new CustomEvent('movementschange'));
     });
   });
 
   /* ---------- Eventos ---------- */
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-mv-filter],[data-mv-new]');
+    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail]');
     if (!t) return;
     if (t.hasAttribute('data-mv-new')) { openNew(); return; }
+    if (t.hasAttribute('data-mv-detail')) {
+      var item = data.items.filter(function (x) { return x.key === t.dataset.mvDetail; })[0];
+      if (item && window.TransfersUI) window.TransfersUI.detail(item);
+      return;
+    }
     App.filters.set(SEC, 'tipo', t.dataset.mvFilter === 'all' ? null : t.dataset.mvFilter);
     render();
   });

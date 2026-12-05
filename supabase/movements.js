@@ -3,6 +3,9 @@
      · Ingreso        → movements.type = 'ingreso'. Aumenta el saldo de su cuenta.
      · Gasto          → movements.type = 'gasto'.   Reduce el saldo de su cuenta.
      · Transferencia  → fila de transfers (origen ≠ destino). Mueve dinero entre dos cuentas: NO es ingreso ni gasto.
+   Transferencias (F5.5): formulario propio (transfers-ui.js). Una transferencia es UNA fila de transfers con origen, destino, importe, fecha y
+     descripción opcional; la vista account_ledger la reparte en dos patas (−importe en el origen, +importe en el destino) que comparten source_id.
+     Nunca se guarda como un gasto más un ingreso, y totals() la deja fuera de los ingresos y los gastos.
    Intereses bancarios: son un INGRESO con la categoría «Intereses bancarios» (categories.kind = 'ingreso').
      No es un cuarto tipo y no se escribe nunca type = 'interes'. Si la base de datos ya tiene filas antiguas con type = 'interes',
      se leen como ingresos con la marca de intereses.
@@ -23,6 +26,7 @@
     transferencia: Object.freeze({ label: 'Transferencia', plural: 'Transferencias', sign: 0 })
   });
   var ORDER = Object.freeze(['ingreso', 'gasto', 'transferencia']);
+  var FORM_TYPES = Object.freeze(['ingreso', 'gasto']);   // «Nuevo movimiento»: la transferencia tiene su propio formulario
 
   var MSG = {
     sinConfigurar: 'La conexión con Supabase no está configurada.',
@@ -34,6 +38,7 @@
     noExiste:      'La cuenta o la categoría elegida ya no existe. Recarga la página e inténtalo de nuevo.',
     reglas:        'Los datos no cumplen las reglas de la base de datos (importe mayor que 0, cuentas distintas…). No se ha guardado nada.',
     tabla:         'Falta una tabla o vista en Supabase (movements, transfers, categories o account_ledger).',
+    descripcion:   'La base de datos exige descripción en las transferencias. Ejecuta el SQL «F5.5-transferencias» en Supabase. No se ha guardado nada.',
     notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
     carga:         'No se han podido cargar los movimientos.'
   };
@@ -69,7 +74,8 @@
   }
 
   /* Valida el formulario. i: { type, amount, date, description, accountId, fromId, toId, categoryId, notes, requestId }.
-     notes y requestId se usan en ingresos y gastos, no en transferencias (notas opcionales; requestId = token del envío para no guardarlo dos veces).
+     notes se usa en ingresos y gastos, no en transferencias (notas opcionales). requestId = token del envío para no guardarlo dos veces (todos los tipos).
+     Transferencia: descripción opcional; solo admite cuentas de accountIds (las activas), distintas entre sí, y no admite fecha futura.
      accountIds: ids de las cuentas activas. Devuelve { ok, errors, values }. */
   function validate(i, accountIds) {
     var A = global.Accounts, errors = {}, v = {}, ids = accountIds || [];
@@ -89,7 +95,8 @@
     else v.date = d.value;
 
     var desc = String(i.description || '').trim();
-    if (!desc) errors.description = 'Introduce una descripción.';
+    if (!desc && v.type === 'transferencia') v.description = null;   // en una transferencia la descripción es opcional
+    else if (!desc) errors.description = 'Introduce una descripción.';
     else if (desc.length > DESC_MAX) errors.description = 'Máximo ' + DESC_MAX + ' caracteres.';
     else v.description = desc;
 
@@ -98,6 +105,7 @@
       if (ids.indexOf(i.toId) < 0) errors.toId = 'Elige la cuenta de destino.';
       if (!errors.fromId && !errors.toId && i.fromId === i.toId) errors.toId = 'El origen y el destino deben ser cuentas distintas.';
       v.fromId = i.fromId; v.toId = i.toId;
+      v.requestId = i.requestId || null;
     } else if (v.type) {
       if (ids.indexOf(i.accountId) < 0) errors.accountId = 'Elige la cuenta.';
       v.accountId = i.accountId;
@@ -113,7 +121,7 @@
   /* Fila que se inserta y en qué tabla. categoryId ya debe ser un id real (o null). */
   function buildInsert(v, userId) {
     if (v.type === 'transferencia') {
-      return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description } };
+      return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description || null } };
     }
     var row = { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description };
     if (v.notes) row.notes = v.notes;   // solo si se rellena: sin notas no hace falta la columna
@@ -142,11 +150,12 @@
       if (c.type === 'transferencia') {
         var key = r.source_id || ('x' + n), t = transfers[key];
         if (!t) {
-          t = transfers[key] = { key: 'transfer:' + key, type: 'transferencia', direction: null, interest: false, pending: c.pending, date: r.occurred_on,
+          t = transfers[key] = { key: 'transfer:' + key, id: r.source_id || null, fromId: null, toId: null, type: 'transferencia', direction: null, interest: false, pending: c.pending, date: r.occurred_on,
             description: r.description || '', category: null, amount: round2(amount), fromName: null, toName: null, accountName: null };
           items.push(t);
         }
-        if (c.direction === 'out') t.fromName = acc[r.account_id] || 'Cuenta desconocida'; else t.toName = acc[r.account_id] || 'Cuenta desconocida';
+        if (c.direction === 'out') { t.fromId = r.account_id; t.fromName = acc[r.account_id] || 'Cuenta desconocida'; }
+        else { t.toId = r.account_id; t.toName = acc[r.account_id] || 'Cuenta desconocida'; }
         return;
       }
       items.push({ key: 'movement:' + (r.source_id || ('x' + n)), type: c.type, direction: null, interest: c.interest, pending: c.pending, date: r.occurred_on,
@@ -160,6 +169,19 @@
   function plannedTotal(items, todayIso) {
     var list = (items || []).filter(function (x) { return isPlanned(x, todayIso); });
     return { count: list.length, total: round2(list.reduce(function (s, x) { return s + x.amount; }, 0)) };
+  }
+
+  /* Totales de una lista de movimientos (resultado de build). REGLA: las transferencias no son ingresos ni gastos, así que no entran
+     en ingresos, gastos ni balance; solo se cuentan aparte (transferred) para poder mostrarlas. Los pendientes no suman en nada. */
+  function totals(items) {
+    var t = { income: 0, expense: 0, net: 0, transferred: 0, transfers: 0, pending: 0 };
+    (items || []).forEach(function (x) {
+      if (x.pending) { t.pending++; return; }
+      if (x.type === 'transferencia') { t.transferred += x.amount; t.transfers++; return; }
+      if (x.type === 'ingreso') t.income += x.amount; else if (x.type === 'gasto') t.expense += x.amount;
+    });
+    t.income = round2(t.income); t.expense = round2(t.expense); t.transferred = round2(t.transferred); t.net = round2(t.income - t.expense);
+    return t;
   }
 
   function matches(item, filter) { return !filter || filter === 'all' || item.type === filter; }
@@ -178,7 +200,10 @@
     return { from: year + '-' + p(month + 1) + '-01', to: year + '-' + p(month + 1) + '-' + p(last) };
   }
 
-  var pure = { TYPES: TYPES, ORDER: ORDER, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
+  // Formulario de transferencia: i = { fromId, toId, amount, date, description, requestId }; activeIds = ids de las cuentas activas.
+  function validateTransfer(i, activeIds) { return validate(Object.assign({}, i, { type: 'transferencia' }), activeIds); }
+
+  var pure = { TYPES: TYPES, ORDER: ORDER, FORM_TYPES: FORM_TYPES, validateTransfer: validateTransfer, totals: totals, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
     validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, isPlanned: isPlanned, plannedTotal: plannedTotal, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Movements = pure; return; }
@@ -190,7 +215,7 @@
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
     else if (network) message = MSG.red;
     else if ((code === 'PGRST204' || code === '42703') && /notes/i.test(m)) message = MSG.notas;
-    else if (code === '23502') message = MSG.faltaDato;
+    else if (code === '23502') message = /description/i.test(m) ? MSG.descripcion : MSG.faltaDato;
     else if (code === '23503') message = MSG.noExiste;
     else if (code === '23514') message = MSG.reglas;
     else if (code === '42501' || /row-level security/i.test(m)) message = MSG.permiso;
@@ -266,7 +291,7 @@
     });
   }
 
-  /* Envío con token (values.requestId, ingresos y gastos): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
+  /* Envío con token (values.requestId, ingresos, gastos y transferencias): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
      devuelve ese mismo resultado y NO inserta otra fila (doble clic, doble Intro, reenvío del formulario). Si falló, el token se libera y se puede reintentar. */
   var sent = {};
   function create(values) {
@@ -278,5 +303,5 @@
     return p;
   }
 
-  global.Movements = Object.assign({ messages: MSG, load: load, create: create }, pure);
+  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);
