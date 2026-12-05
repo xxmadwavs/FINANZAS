@@ -15,7 +15,7 @@
   var INTEREST_CATEGORY = 'Intereses bancarios';
   var INTEREST_OPTION = '__intereses__';          // valor del selector cuando la categoría aún no existe: se crea al guardar
   var PAGE = 1000, MAX_PAGES = 30;
-  var DESC_MAX = 200;
+  var DESC_MAX = 200, NOTES_MAX = 1000;
 
   var TYPES = Object.freeze({
     ingreso:       Object.freeze({ label: 'Ingreso',       plural: 'Ingresos',       sign: 1 }),
@@ -34,6 +34,7 @@
     noExiste:      'La cuenta o la categoría elegida ya no existe. Recarga la página e inténtalo de nuevo.',
     reglas:        'Los datos no cumplen las reglas de la base de datos (importe mayor que 0, cuentas distintas…). No se ha guardado nada.',
     tabla:         'Falta una tabla o vista en Supabase (movements, transfers, categories o account_ledger).',
+    notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
     carga:         'No se han podido cargar los movimientos.'
   };
 
@@ -67,7 +68,8 @@
     return null;
   }
 
-  /* Valida el formulario. i: { type, amount, date, description, accountId, fromId, toId, categoryId }.
+  /* Valida el formulario. i: { type, amount, date, description, accountId, fromId, toId, categoryId, notes, requestId }.
+     notes y requestId solo se usan en ingresos (notas opcionales; requestId = token del envío para no guardarlo dos veces).
      accountIds: ids de las cuentas activas. Devuelve { ok, errors, values }. */
   function validate(i, accountIds) {
     var A = global.Accounts, errors = {}, v = {}, ids = accountIds || [];
@@ -100,6 +102,12 @@
       if (ids.indexOf(i.accountId) < 0) errors.accountId = 'Elige la cuenta.';
       v.accountId = i.accountId;
       v.categoryId = i.categoryId || null;   // opcional; INTEREST_OPTION se resuelve al guardar
+      if (v.type === 'ingreso') {
+        var notes = String(i.notes || '').trim();
+        if (notes.length > NOTES_MAX) errors.notes = 'Máximo ' + NOTES_MAX + ' caracteres.';
+        else v.notes = notes || null;
+        v.requestId = i.requestId || null;
+      }
     }
     return { ok: !Object.keys(errors).length, errors: errors, values: v };
   }
@@ -109,7 +117,9 @@
     if (v.type === 'transferencia') {
       return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description } };
     }
-    return { table: 'movements', row: { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description } };
+    var row = { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description };
+    if (v.type === 'ingreso' && v.notes) row.notes = v.notes;   // solo si se rellena: sin notas no hace falta la columna
+    return { table: 'movements', row: row };
   }
 
   // Quita apuntes repetidos de verdad (misma cuenta, origen, tipo, importe y día).
@@ -174,6 +184,7 @@
     try { network = !!(Supa && Supa.errorKind && Supa.errorKind(err) === 'conexion'); } catch (e) {}
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
     else if (network) message = MSG.red;
+    else if ((code === 'PGRST204' || code === '42703') && /notes/i.test(m)) message = MSG.notas;
     else if (code === '23502') message = MSG.faltaDato;
     else if (code === '23503') message = MSG.noExiste;
     else if (code === '23514') message = MSG.reglas;
@@ -230,7 +241,7 @@
 
   /* Guarda un movimiento o una transferencia (values viene de validate). Es una sola fila, así que es atómico:
      una transferencia es una fila de transfers, no dos movimientos sueltos. */
-  function create(values) {
+  function send(values) {
     return run(function () {
       var Auth = global.Auth;
       if (!Auth) { var e = new Error(MSG.sesion); e.code = 'PGRST301'; throw e; }
@@ -248,6 +259,18 @@
         });
       });
     });
+  }
+
+  /* Envío con token (values.requestId, solo ingresos): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
+     devuelve ese mismo resultado y NO inserta otra fila (doble clic, doble Intro, reenvío del formulario). Si falló, el token se libera y se puede reintentar. */
+  var sent = {};
+  function create(values) {
+    var k = values && values.requestId;
+    if (!k) return send(values);
+    if (sent[k]) return sent[k];
+    var p = sent[k] = send(values);
+    p.then(function (r) { if (!r.ok) delete sent[k]; });
+    return p;
   }
 
   global.Movements = Object.assign({ messages: MSG, load: load, create: create }, pure);

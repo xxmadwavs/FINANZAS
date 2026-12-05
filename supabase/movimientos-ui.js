@@ -83,8 +83,9 @@
       '<div class="field field--required"><label class="label" for="mv-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="mv-amount" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="input-affix__suffix">€</span></div></div>' +
       '<div class="field field--required"><label class="label" for="mv-desc">Descripción</label><input class="input" id="mv-desc" type="text" maxlength="200" autocomplete="off" placeholder="Ej.: supermercado"></div>' +
       '<div class="field field--required"><label class="label" for="mv-date">Fecha</label><input class="input" id="mv-date" type="date"></div>' +
-      '<div id="mv-simple"><div class="field field--required"><label class="label" for="mv-acc">Cuenta</label><select class="select" id="mv-acc"></select></div>' +
-      '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div></div>' +
+      '<div id="mv-simple"><div class="field field--required"><label class="label" for="mv-acc" id="mv-acc-label">Cuenta</label><select class="select" id="mv-acc"></select></div>' +
+      '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div>' +
+      '<div id="mv-notes-field" hidden><div class="field"><label class="label" for="mv-notes">Notas</label><textarea class="input textarea" id="mv-notes" rows="3" maxlength="1000" placeholder="Opcional"></textarea></div></div></div>' +
       '<div id="mv-transfer" hidden><div class="field field--required"><label class="label" for="mv-from">Cuenta de origen</label><select class="select" id="mv-from"></select></div>' +
       '<div class="field field--required"><label class="label" for="mv-to">Cuenta de destino</label><select class="select" id="mv-to"></select></div></div></div>' +
       '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
@@ -118,26 +119,40 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-mv-type]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.mvType === t)); });
     var tr = t === 'transferencia';
     $('mv-simple').hidden = tr; $('mv-transfer').hidden = !tr; $('mv-hint').textContent = HINTS[t];
+    $('mv-acc-label').textContent = t === 'ingreso' ? 'Cuenta de destino' : 'Cuenta';
+    $('mv-notes-field').hidden = t !== 'ingreso';
     if (!tr) {
       var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
       $('mv-cat').innerHTML = options(cats, 'Sin categoría');
       $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
       $('mv-cat-hint').textContent = t === 'ingreso' ? 'Elige «' + M.INTEREST_CATEGORY + '» para intereses del banco.' : '';
     }
-    ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-from', 'mv-to'].forEach(function (id) { setError($(id), ''); });
+    ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes', 'mv-from', 'mv-to'].forEach(function (id) { setError($(id), ''); });
   }
+  // Token del envío: uno por cada vez que se abre el formulario. Con él, repetir el envío no guarda el ingreso dos veces.
+  function newRequestId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+  function monthText(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); }
   function openNew() {
     if (!loaded) { UI.toast.warning('Los movimientos aún se están cargando. Inténtalo de nuevo en un momento.'); return; }
     var acc = activeAccounts();
     if (!acc.length) { UI.toast.warning('Primero necesitas al menos una cuenta activa. Créala en Cuentas.'); return; }
-    $('mv-amount').value = ''; $('mv-desc').value = ''; $('mv-date').value = today(); $('mv-date').max = today();
+    $('mv-amount').value = ''; $('mv-desc').value = ''; $('mv-notes').value = ''; $('mv-date').value = today(); $('mv-date').max = today();
+    form.requestId = newRequestId();
     ['mv-acc', 'mv-from', 'mv-to'].forEach(function (id) { $(id).innerHTML = options(acc); });
     $('mv-to').value = acc.length > 1 ? acc[1].id : acc[0].id;
     var f = filter(); setType(f === 'ingreso' || f === 'transferencia' ? f : 'gasto');
     dlg.showModal(); $('mv-amount').focus();
   }
 
-  var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', fromId: 'mv-from', toId: 'mv-to' };
+  // «Ingreso de 64,20 € registrado en Santander.» Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
+  function ingresoMessage(v) {
+    var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
+    return 'Ingreso de ' + fmt(v.amount) + ' registrado' + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
+  }
+  var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes', fromId: 'mv-from', toId: 'mv-to' };
   $('mv-type').addEventListener('click', function (e) { var b = e.target.closest('[data-mv-type]'); if (b) setType(b.dataset.mvType); });
   dlg.addEventListener('input', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
   dlg.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
@@ -145,7 +160,7 @@
     e.preventDefault();
     if (busy) return;
     var v = M.validate({ type: form.type, amount: $('mv-amount').value, date: $('mv-date').value, description: $('mv-desc').value,
-      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, fromId: $('mv-from').value, toId: $('mv-to').value }, activeAccounts().map(function (a) { return a.id; }));
+      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, notes: $('mv-notes').value, requestId: form.requestId, fromId: $('mv-from').value, toId: $('mv-to').value }, activeAccounts().map(function (a) { return a.id; }));
     var first = null;
     Object.keys(FIELD).forEach(function (k) { var el = $(FIELD[k]); setError(el, v.errors[k] || ''); if (v.errors[k] && !first) first = el; });
     if (!v.ok) { if (first) first.focus(); return; }
@@ -154,7 +169,8 @@
       busy = false; $('mv-save').disabled = false; $('mv-save').textContent = 'Guardar';
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
-      UI.toast('success', v.values.type === 'transferencia' ? 'Transferencia registrada.' : v.values.type === 'ingreso' ? 'Ingreso registrado.' : 'Gasto registrado.');
+      var msg = v.values.type === 'transferencia' ? 'Transferencia registrada.' : v.values.type === 'gasto' ? 'Gasto registrado.' : ingresoMessage(v.values);
+      UI.toast('success', msg);
       document.dispatchEvent(new CustomEvent('movementschange'));
     });
   });
