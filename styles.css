@@ -797,7 +797,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .table--tx td:first-child, .table--tx th:first-child { padding-left: var(--sp-6); }
 .table--tx td:last-child, .table--tx th:last-child { padding-right: var(--sp-6); }
 .table--tx .tx-col-desc { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-primary); }
-@container (max-width: 1000px) { .table--tx .tx-col-acc { display: none; } }
+/* La cuenta se mantiene visible (en una transferencia es el origen → destino): con poco ancho se compactan los márgenes en vez de ocultarla */
+@container (max-width: 1000px) { .table--tx td, .table--tx th { padding-left: var(--sp-3); padding-right: var(--sp-3); } .table--tx td:first-child, .table--tx th:first-child { padding-left: var(--sp-4); } .table--tx td:last-child, .table--tx th:last-child { padding-right: var(--sp-4); } }
+.mv-bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
 @container (max-width: 760px) {
   .table--tx { display: block; }
   .table--tx thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
