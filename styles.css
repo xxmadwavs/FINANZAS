@@ -787,6 +787,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
    cada fila pasa a ser una tarjeta compacta (container query, vale con o sin menú lateral). */
 .table th.tx-col-act, .table td.tx-col-act { width: 1%; }
 .tx-cell-actions { display: inline-flex; gap: var(--sp-1); }
+/* Con la tabla más ancha que la pantalla, las acciones (editar / eliminar) se quedan pegadas al borde derecho y no hay que desplazarse para verlas */
+.table--tx th.tx-col-act, .table--tx td.tx-col-act { position: sticky; right: 0; background: var(--color-surface); }
+@media (hover: hover) { .table--tx tbody tr:hover td.tx-col-act { background: var(--color-surface-hover); } }
 .tx-ico { display: none; }
 @media (hover: hover) { .table tbody tr:hover td { background: var(--color-surface-hover); } }
 .table tr[aria-selected="true"] td { background: var(--color-selected-bg); }
@@ -817,7 +820,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .table--tx .tx-col-cat::before { content: "· "; color: var(--color-text-muted); }
   .table--tx .tx-col-acc { grid-area: acc; display: block; overflow: hidden; text-overflow: ellipsis; }
   .table--tx .tx-col-acc::before { content: "· "; }
-  .table--tx td.tx-col-act { grid-area: act; width: auto; justify-self: end; }
+  .table--tx td.tx-col-act { grid-area: act; width: auto; justify-self: end; position: static; }
   .table.table--tx td.tx-col-desc { color: var(--color-text-primary); }
   .table.table--tx td.tx-col-date, .table.table--tx td.tx-col-acc { color: var(--color-text-muted); }
   .table.table--tx td.tx-col-cat { color: var(--color-text-secondary); }
