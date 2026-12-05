@@ -11,6 +11,7 @@
   if (!root || !M || !UI) return;
 
   var NBSP = '\u00a0', SEC = 'movimientos';
+  var SHOW = 50, shown = SHOW;   // en «Todo el historial» se pintan de 50 en 50
   var data = { items: [], accounts: [], categories: [] }, loaded = false, busy = false, seq = 0, form = { type: 'gasto', editId: null, editRow: null };
 
   /* ---------- Utilidades de marcado ---------- */
@@ -31,6 +32,9 @@
   var FILTERS = [['all', 'Todos']].concat(M.ORDER.map(function (t) { return [t, M.TYPES[t].plural]; }));
 
   function filter() { var f = App.filters.get(SEC, 'tipo'); return M.TYPES[f] ? f : 'all'; }
+  // Ámbito: «mes» (el periodo elegido arriba, por defecto) o «todo» (todo el historial, sin límite de fechas)
+  function allTime() { return App.filters.get(SEC, 'ambito') === 'todo'; }
+  function fetchData() { var p = App.period(); return M.load(p.year, p.month, { all: allTime() }); }
 
   /* ---------- Lista ---------- */
   function rowHtml(x) {
@@ -55,32 +59,37 @@
   // Resumen del mes: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
   function summaryHtml() {
     var t = M.totals(data.items);
-    return '<p class="meta" id="mv-summary">Ingresos <b class="num">' + fmt(t.income) + '</b> · Gastos <b class="num">' + fmt(t.expense) + '</b> · Balance <b class="num">' + fmt(t.net, true) + '</b>' +
+    return '<p class="meta" id="mv-summary">' + (allTime() ? 'Todo el historial: ' : '') + 'Ingresos <b class="num">' + fmt(t.income) + '</b> · Gastos <b class="num">' + fmt(t.expense) + '</b> · Balance <b class="num">' + fmt(t.net, true) + '</b>' +
       (t.transfers ? ' · Transferencias entre cuentas <b class="num">' + fmt(t.transferred) + '</b> (no cuentan como ingreso ni gasto)' : '') + '</p>';
   }
   function render() {
-    var f = filter(), list = data.items.filter(function (x) { return M.matches(x, f); });
-    var seg = '<div class="segmented" role="group" aria-label="Tipo de movimiento">' + FILTERS.map(function (o) {
-      return '<button type="button" data-mv-filter="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + '</button>';
-    }).join('') + '</div>';
+    var f = filter(), all = allTime(), list = data.items.filter(function (x) { return M.matches(x, f); });
+    var seg = '<div class="mv-bar"><div class="segmented" role="group" aria-label="Alcance del historial">' +
+      '<button type="button" data-mv-scope="mes" aria-pressed="' + !all + '">Mes elegido</button>' +
+      '<button type="button" data-mv-scope="todo" aria-pressed="' + all + '">Todo el historial</button></div>' +
+      '<div class="segmented" role="group" aria-label="Tipo de movimiento">' + FILTERS.map(function (o) {
+        return '<button type="button" data-mv-filter="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div></div>';
     var body;
-    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>No hay movimientos en este periodo.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
-    else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>No hay movimientos de este tipo en el periodo.</p></div>';
+    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>' + (all ? 'Aún no has registrado ningún movimiento.' : 'No hay movimientos en este periodo.') + '</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
+    else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>' + (all ? 'No hay movimientos de este tipo en tu historial.' : 'No hay movimientos de este tipo en el periodo.') + '</p></div>';
     else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody>' +
-      list.map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml() + '<p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
+      (all ? list.slice(0, shown) : list).map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml() +
+      '<p class="meta">' + (all && list.length > shown ? 'Mostrando ' + shown + ' de ' + list.length + ' movimientos' : list.length + (list.length === 1 ? ' movimiento' : ' movimientos')) + '</p>' +
+      (all && list.length > shown ? '<div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-more>Mostrar más</button></div>' : '');
     var pl = f === 'all' || f === 'gasto' ? M.plannedTotal(data.items, today()) : { count: 0 };
-    var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>Gastos previstos este mes: <b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
+    var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>' + (all ? 'Gastos previstos: ' : 'Gastos previstos este mes: ') + '<b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
     root.innerHTML = '<div class="fi-hist">' + seg + planned + body + '</div>';
   }
 
   /* ---------- Carga ---------- */
   function load() {
-    var my = ++seq, p = App.period();
+    var my = ++seq;
     UI.show(SEC, 'loading', { label: 'Cargando movimientos…' });
-    return M.load(p.year, p.month).then(function (r) {
+    return fetchData().then(function (r) {
       if (my !== seq) return;
       if (!r.ok) { UI.show(SEC, 'error', { error: r.network ? 'conexion' : 'carga', text: r.network ? undefined : r.message, onAction: function (a) { if (a === 'retry') load(); } }); return; }
-      data = r; loaded = true; render(); UI.clear(SEC);
+      data = r; loaded = true; shown = SHOW; render(); UI.clear(SEC);
     });
   }
 
@@ -184,7 +193,7 @@
   // «Ingreso de 64,20 € registrado en Santander.» / «Gasto de 64,20 € registrado en Santander.»
   // Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
   function movementMessage(v) {
-    var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
+    var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = allTime() || v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
     return (M.isPlanned(v, today()) ? 'Gasto previsto' : M.TYPES[v.type].label) + ' de ' + fmt(v.amount) + (M.isPlanned(v, today()) ? ' para el ' + dateText(v.date) + ', registrado' : ' registrado') + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
   }
   var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes' };
@@ -255,8 +264,14 @@
 
   /* ---------- Eventos ---------- */
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit],[data-mv-delete]');
+    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit],[data-mv-delete],[data-mv-scope],[data-mv-more]');
     if (!t) return;
+    if (t.hasAttribute('data-mv-scope')) {
+      var next = t.dataset.mvScope === 'todo' ? 'todo' : null;
+      if ((next === 'todo') !== allTime()) { App.filters.set(SEC, 'ambito', next); load(); }
+      return;
+    }
+    if (t.hasAttribute('data-mv-more')) { shown += SHOW; render(); return; }
     if (t.hasAttribute('data-mv-delete')) {
       askDelete(data.items.filter(function (x) { return x.key === t.dataset.mvDelete; })[0]);
       return;
@@ -273,21 +288,21 @@
       return;
     }
     App.filters.set(SEC, 'tipo', t.dataset.mvFilter === 'all' ? null : t.dataset.mvFilter);
-    render();
+    shown = SHOW; render();
   });
   if (btnNew) btnNew.addEventListener('click', openNew);
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC && !busy) load(); });
-  document.addEventListener('periodchange', function () { if (App.section() === SEC) load(); });
+  document.addEventListener('periodchange', function () { if (App.section() === SEC && !allTime()) load(); });
   // Tras guardar (o si cambia algo desde otra sección) se vuelve a pedir todo: el formulario siempre usa cuentas y categorías al día
   document.addEventListener('movementschange', function () {
     if (App.section() === SEC) load();
-    else { var p = App.period(); M.load(p.year, p.month).then(function (res) { if (res.ok) { data = res; loaded = true; } }); }
+    else fetchData().then(function (res) { if (res.ok) { data = res; loaded = true; } });
   });
 
   // La página privada solo se muestra con sesión válida (guardia de F3.2): se cargan los datos cuando la hay
   var go = window.Auth ? window.Auth.guard() : Promise.resolve({ ok: false });
   go.then(function (r) {
     if (!r.ok) return;
-    if (App.section() === SEC) load(); else M.load(App.period().year, App.period().month).then(function (res) { if (res.ok) { data = res; loaded = true; } });
+    if (App.section() === SEC) load(); else fetchData().then(function (res) { if (res.ok) { data = res; loaded = true; } });
   });
 })();

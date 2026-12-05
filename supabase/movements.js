@@ -248,14 +248,16 @@
     return go(0).then(function () { return rows; });
   }
 
-  /* Movimientos de un mes + cuentas y categorías para el formulario. { ok, items, accounts, categories } */
-  function load(year, month) {
+  /* Movimientos de un mes (o, con opts.all, de TODO el historial del usuario) + cuentas y categorías para el formulario.
+     Siempre del más reciente al más antiguo. { ok, items, accounts, categories } */
+  function load(year, month, opts) {
     return run(function () {
-      var c = db(), r = monthRange(year, month);
+      var c = db(), all = !!(opts && opts.all), r = all ? null : monthRange(year, month);
       return Promise.all([
         pages(function () {
-          return c.from('account_ledger').select('account_id,occurred_on,kind,signed_amount,status,category_id,source,source_id,description')
-            .gte('occurred_on', r.from).lte('occurred_on', r.to).order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
+          var q = c.from('account_ledger').select('account_id,occurred_on,kind,signed_amount,status,category_id,source,source_id,description');
+          if (r) q = q.gte('occurred_on', r.from).lte('occurred_on', r.to);
+          return q.order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
         }),
         c.from('categories').select('id,name,kind').order('name', { ascending: true }),
         c.from('accounts').select('id,name,bank,is_archived').order('created_at', { ascending: true })
