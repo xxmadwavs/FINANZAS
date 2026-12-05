@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="color-scheme" content="dark">
+  <title>Algo no ha ido bien</title>
+  <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/dm-serif-display-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="state-page" id="main">
+  <div class="state-page__box">
+    <div class="empty" role="alert">
+      <svg class="icon icon--xl" id="err-icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>
+      <h1 id="err-title">Algo no ha ido bien</h1>
+      <p id="err-text">Ha ocurrido un error inesperado. Vuelve a Inicio o inténtalo de nuevo.</p>
+      <div class="form-actions">
+        <a class="btn btn--primary" href="index.html#inicio"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg><span class="btn__label">Volver a Inicio</span></a>
+        <button type="button" class="btn btn--secondary" id="err-retry">Reintentar</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="states.js"></script>
+<script>
+(function () {
+  // Tipos: general (por defecto) · no-encontrada · conexion · acceso  →  error.html?tipo=conexion
+  var tipo = new URLSearchParams(location.search).get('tipo');
+  var cat = UI.catalog.page, d = cat[tipo] || cat.general;
+  document.getElementById('err-title').textContent = d.title;
+  document.getElementById('err-text').textContent = d.text;
+  document.getElementById('err-icon').querySelector('use').setAttribute('href', 'sprite.svg#' + d.icon);
+  document.getElementById('err-retry').hidden = !d.retry;
+  document.title = d.title;
+  document.getElementById('err-retry').addEventListener('click', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

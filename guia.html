@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="color-scheme" content="dark">
+  <title>Guía de estilo</title>
+
+  <!-- Fuentes locales (F1.3): precarga para evitar saltos al cargar -->
+  <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/dm-serif-display-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+<div class="app">
+
+  <!-- Navegación lateral (escritorio) -->
+  <aside class="sidebar" aria-label="Navegación principal">
+    <div class="wordmark">Nombre pendiente</div>
+    <nav class="nav">
+      <a class="nav__item" href="#" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuentas</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg>Ahorros</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg>Presupuestos</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg>Informes</a>
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-categories"/></svg>Categorías</a>
+    </nav>
+    <nav class="nav" style="margin-top:auto">
+      <a class="nav__item" href="#"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-settings"/></svg>Ajustes</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="page-header">
+      <div>
+        <div class="label">F1.1 – F1.6 · Identidad, paleta, tipografía, iconos, componentes y estados</div>
+        <h1 style="margin-top:var(--type-gap-sm)">Guía de estilo</h1>
+        <p class="subtitle" style="margin-top:var(--type-gap-sm)">Identidad, paleta, tipografía e iconos</p>
+      </div>
+      <p class="sg-note">Todos los datos de esta página son de ejemplo. Sirven para enseñar los componentes, no son información real.</p>
+    </header>
+
+    <!-- ============ 1. RESUMEN (composición de ejemplo) ============ -->
+    <section aria-labelledby="sg-dashboard">
+      <h2 id="sg-dashboard" class="visually-hidden">Composición de ejemplo</h2>
+
+      <div class="card sg-hero">
+        <div class="stat">
+          <span class="label">Patrimonio total</span>
+          <span class="amount amount--hero">24.680<span class="amount__decimals">,35&nbsp;€</span></span>
+          <span class="stat__delta"><span class="amount--positive">+412,10&nbsp;€</span> respecto al mes anterior</span>
+        </div>
+        <div class="sg-hero__actions">
+          <button class="btn btn--primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Nuevo movimiento</button>
+          <button class="btn btn--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg>Transferir</button>
+        </div>
+      </div>
+
+      <div class="grid grid--4" style="margin-top:var(--sp-4)">
+        <div class="card stat">
+          <span class="label">Ingresos del mes</span>
+          <span class="amount amount--md amount--positive">2.150,00&nbsp;€</span>
+        </div>
+        <div class="card stat">
+          <span class="label">Gastos del mes</span>
+          <span class="amount amount--md amount--negative">1.737,90&nbsp;€</span>
+        </div>
+        <div class="card stat">
+          <span class="label">Ahorro</span>
+          <span class="amount amount--md">8.300,00&nbsp;€</span>
+        </div>
+        <div class="card stat">
+          <span class="label">Intereses del mes</span>
+          <span class="amount amount--md amount--positive">+18,42&nbsp;€</span>
+          <span class="stat__delta">2,25 % TAE</span>
+        </div>
+      </div>
+
+      <div class="grid sg-split" style="margin-top:var(--sp-4)">
+        <div class="card card--flush">
+          <div class="card__header sg-pad">
+            <h3>Últimos movimientos</h3>
+            <button class="btn btn--ghost btn--sm">Ver todos</button>
+          </div>
+          <ul class="tx-list">
+            <li class="tx">
+              <span class="tx__icon"><svg class="icon icon--income" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg></span>
+              <div style="min-width:0"><div class="tx__title">Nómina</div><div class="tx__meta">Cuenta corriente · 1 dic</div></div>
+              <span class="tx__amount amount amount--sm amount--positive">+2.150,00&nbsp;€</span>
+            </li>
+            <li class="tx">
+              <span class="tx__icon"><svg class="icon icon--expense" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg></span>
+              <div style="min-width:0"><div class="tx__title">Supermercado</div><div class="tx__meta">Alimentación · 2 dic</div></div>
+              <span class="tx__amount amount amount--sm amount--negative">−64,20&nbsp;€</span>
+            </li>
+            <li class="tx">
+              <span class="tx__icon"><svg class="icon icon--neutral" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg></span>
+              <div style="min-width:0"><div class="tx__title">A cuenta remunerada</div><div class="tx__meta">Transferencia · 3 dic</div></div>
+              <span class="tx__amount amount amount--sm amount--neutral">300,00&nbsp;€</span>
+            </li>
+            <li class="tx">
+              <span class="tx__icon"><svg class="icon icon--expense" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg></span>
+              <div style="min-width:0"><div class="tx__title">Alquiler</div><div class="tx__meta">Vivienda · 1 dic</div></div>
+              <span class="tx__amount amount amount--sm amount--negative">−750,00&nbsp;€</span>
+            </li>
+            <li class="tx">
+              <span class="tx__icon"><svg class="icon icon--pending" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg></span>
+              <div style="min-width:0"><div class="tx__title">Recibo de la luz <span class="badge badge--pending">Pendiente</span></div><div class="tx__meta">Suministros · 8 dic</div></div>
+              <span class="tx__amount amount amount--sm amount--pending">−42,80&nbsp;€</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card__header">
+            <h3>Presupuestos</h3>
+            <span class="meta">Diciembre</span>
+          </div>
+          <div class="sg-stack">
+            <div class="sg-budget">
+              <div class="sg-row"><span>Alimentación</span><span class="amount amount--sm">210,00&nbsp;€ <span class="meta">/ 350,00&nbsp;€</span></span></div>
+              <div class="progress"><div class="progress__bar" style="width:60%"></div></div>
+            </div>
+            <div class="sg-budget">
+              <div class="sg-row"><span>Ocio</span><span class="amount amount--sm">135,00&nbsp;€ <span class="meta">/ 150,00&nbsp;€</span></span></div>
+              <div class="progress progress--warning"><div class="progress__bar" style="width:90%"></div></div>
+            </div>
+            <div class="sg-budget">
+              <div class="sg-row"><span>Transporte</span><span class="amount amount--sm">68,00&nbsp;€ <span class="meta">/ 60,00&nbsp;€</span></span></div>
+              <div class="progress progress--negative"><div class="progress__bar" style="width:100%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2. COLOR ============ -->
+    <section class="section" aria-labelledby="sg-color">
+      <h2 id="sg-color" class="section__title">Paleta de colores</h2>
+      <div class="sg-swatches">
+        <div class="sg-swatch"><span style="background:var(--color-background)"></span><b>Fondo general</b><code>--color-background</code><code>#080808</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-background-secondary)"></span><b>Fondo secundario</b><code>--color-background-secondary</code><code>#101010</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-surface)"></span><b>Tarjetas</b><code>--color-surface</code><code>#151515</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-surface-secondary)"></span><b>Tarjetas secundarias</b><code>--color-surface-secondary</code><code>#1B1B1B</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-border)"></span><b>Bordes</b><code>--color-border</code><code>#303030</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-text-primary)"></span><b>Texto principal</b><code>--color-text-primary</code><code>#F2F0ED</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-text-secondary)"></span><b>Texto secundario</b><code>--color-text-secondary</code><code>#A5A5A5</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-text-muted)"></span><b>Texto auxiliar</b><code>--color-text-muted</code><code>#8A8A8A</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-accent)"></span><b>Acento · acciones</b><code>--color-accent</code><code>#C88796</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-income)"></span><b>Ingreso · positivo</b><code>--color-income</code><code>#A8C69A</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-expense)"></span><b>Gasto · negativo</b><code>--color-expense</code><code>#D88991</code></div>
+        <div class="sg-swatch"><span style="background:var(--color-secondary)"></span><b>Secundario · pendiente</b><code>--color-secondary</code><code>#C7AD85</code></div>
+      </div>
+      <div class="card card--flush table-wrap" style="margin-top:var(--sp-6)">
+        <table class="table">
+          <thead><tr><th>Significado</th><th>Color</th><th class="hide-sm">Token</th><th class="num">Ejemplo</th></tr></thead>
+          <tbody>
+            <tr><td>Ingreso</td><td>Verde</td><td class="hide-sm">--color-income</td><td class="num amount amount--sm amount--positive">+2.150,00&nbsp;€</td></tr>
+            <tr><td>Interés recibido</td><td>Verde</td><td class="hide-sm">--color-income</td><td class="num amount amount--sm amount--positive">+18,42&nbsp;€</td></tr>
+            <tr><td>Gasto</td><td>Rojo</td><td class="hide-sm">--color-expense</td><td class="num amount amount--sm amount--negative">−64,20&nbsp;€</td></tr>
+            <tr><td>Transferencia</td><td>Gris neutro</td><td class="hide-sm">--color-neutral</td><td class="num amount amount--sm amount--neutral">300,00&nbsp;€</td></tr>
+            <tr><td>Pendiente</td><td>Dorado</td><td class="hide-sm">--color-pending</td><td class="num amount amount--sm amount--pending">−42,80&nbsp;€</td></tr>
+            <tr><td>Saldo</td><td>Blanco cálido, siempre</td><td class="hide-sm">--color-balance</td><td class="num amount amount--sm">−310,40&nbsp;€</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ 3. TIPOGRAFÍA ============ -->
+    <section class="section" aria-labelledby="sg-type">
+      <h2 id="sg-type" class="section__title">Tipografía</h2>
+      <div class="card sg-stack">
+        <div class="sg-type"><span class="meta">Título principal · DM Serif Display 28–36</span><h1>Movimientos</h1></div>
+        <div class="sg-type"><span class="meta">Título de sección · DM Serif Display 22–28</span><h2>Cuentas bancarias</h2></div>
+        <div class="sg-type"><span class="meta">Subtítulo · Inter 17 / 400</span><p class="subtitle">Resumen de diciembre</p></div>
+        <div class="sg-type"><span class="meta">Encabezado de tarjeta · Inter 16 / 600</span><h3>Últimos movimientos</h3></div>
+        <div class="sg-type"><span class="meta">Texto principal · Inter 15 / 400</span><p style="color:var(--color-text-primary)">Los importes usan cifras tabulares para quedar alineados en columna.</p></div>
+        <div class="sg-type"><span class="meta">Texto secundario · Inter 14 / 400</span><p class="text-secondary">Actualizado hace 5 minutos desde tu banco.</p></div>
+        <div class="sg-type"><span class="meta">Etiqueta · Inter 12 / 500</span><span class="label">Saldo disponible</span></div>
+        <div class="sg-type"><span class="meta">Texto auxiliar · Inter 13 / 400</span><span class="meta">Cuenta corriente · 1 dic</span></div>
+        <div class="sg-type"><span class="meta">Botón · Inter 14 / 500</span><button class="btn btn--secondary">Guardar cambios</button></div>
+        <div class="sg-type"><span class="meta">Campo · Inter 16 / 400</span><input class="input" value="Supermercado" aria-label="Ejemplo de campo" style="max-width:320px"></div>
+      </div>
+
+      <h3 class="sg-subhead">Importes</h3>
+      <div class="grid grid--2">
+        <div class="card sg-stack">
+          <div class="sg-type"><span class="meta">Importe principal · 30–38 / 600</span><span class="amount amount--hero">24.680<span class="amount__decimals">,35&nbsp;€</span></span></div>
+          <div class="sg-type"><span class="meta">Importe destacado · 24–28 / 600</span><span class="amount amount--lg">8.300<span class="amount__decimals">,00&nbsp;€</span></span></div>
+          <div class="sg-type"><span class="meta">Indicador · 20–22 / 600</span><span class="amount amount--md">1.486,20&nbsp;€</span></div>
+          <div class="sg-type"><span class="meta">Lista y tabla · 15 / 500</span><span class="amount amount--sm">913,80&nbsp;€</span></div>
+          <div class="sg-type"><span class="meta">En texto auxiliar · 13 / 500</span><span class="amount amount--xs">120,00&nbsp;€</span></div>
+        </div>
+        <div class="card card--flush">
+          <table class="table">
+            <thead><tr><th>Formato</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+              <tr><td>Saldo</td><td class="num amount amount--sm">2.400,00&nbsp;€</td></tr>
+              <tr><td>Saldo</td><td class="num amount amount--sm">1.486,20&nbsp;€</td></tr>
+              <tr><td>Saldo</td><td class="num amount amount--sm">913,80&nbsp;€</td></tr>
+              <tr><td>Gasto</td><td class="num amount amount--sm amount--negative">−500,00&nbsp;€</td></tr>
+              <tr><td>Ingreso</td><td class="num amount amount--sm amount--positive">+120,00&nbsp;€</td></tr>
+            </tbody>
+          </table>
+          <p class="meta sg-pad-b">Punto para miles, coma decimal, siempre dos decimales, espacio fijo antes de «€». Signo «+» solo en entradas de dinero y «−» en salidas; los saldos no llevan «+».</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ESTADOS ============ -->
+    <section class="section" aria-labelledby="sg-states">
+      <h2 id="sg-states" class="section__title">Estados</h2>
+      <div class="card sg-stack">
+        <div class="notice notice--success"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg><span>Movimiento guardado correctamente.</span></div>
+        <div class="notice notice--warning"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span>Has usado el 90 % del presupuesto de Ocio.</span></div>
+        <div class="notice notice--error"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg><span>No se ha podido guardar. Revisa el importe.</span></div>
+        <div class="grid grid--2">
+          <div class="field"><label class="label" for="sg-focus">Campo con foco</label><input class="input" id="sg-focus" value="Supermercado" data-sg-focus></div>
+          <div class="field"><label class="label" for="sg-dis">Campo desactivado</label><input class="input" id="sg-dis" value="No editable" disabled></div>
+        </div>
+        <div class="sg-wrap">
+          <span class="badge badge--accent">Seleccionado</span>
+          <span class="badge badge--positive">Correcto</span>
+          <span class="badge badge--warning">Aviso</span>
+          <span class="badge badge--negative">Error</span>
+          <span class="badge badge--pending">Pendiente</span>
+          <span class="badge badge--secondary">Informativo</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 4. BOTONES ============ -->
+
+    <section class="section" aria-labelledby="sg-buttons">
+      <h2 id="sg-buttons" class="section__title">Botones</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Tres tamaños: pequeño 32 px, normal 40 px y grande 48 px. En pantallas táctiles el mínimo es 44 px. Un solo botón principal por pantalla.</p>
+      <div class="card card--flush table-wrap"><table class="table"><thead><tr><th>Tipo</th><th>Pequeño · normal · grande</th></tr></thead><tbody><tr><th scope="row">Principal</th><td><div class="sg-wrap"><button class="btn btn--primary">Principal</button><button class="btn btn--primary btn--sm">Principal</button><button class="btn btn--primary btn--lg">Principal</button></div></td></tr><tr><th scope="row">Secundario</th><td><div class="sg-wrap"><button class="btn btn--secondary">Secundario</button><button class="btn btn--secondary btn--sm">Secundario</button><button class="btn btn--secondary btn--lg">Secundario</button></div></td></tr><tr><th scope="row">Terciario</th><td><div class="sg-wrap"><button class="btn btn--ghost">Terciario</button><button class="btn btn--ghost btn--sm">Terciario</button><button class="btn btn--ghost btn--lg">Terciario</button></div></td></tr><tr><th scope="row">Acción</th><td><div class="sg-wrap"><button class="btn btn--action"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Acción</button><button class="btn btn--action btn--sm"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Acción</button><button class="btn btn--action btn--lg"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Acción</button></div></td></tr><tr><th scope="row">Eliminar</th><td><div class="sg-wrap"><button class="btn btn--danger"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar</button><button class="btn btn--danger btn--sm"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar</button><button class="btn btn--danger btn--lg"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar</button></div></td></tr><tr><th scope="row">Cancelar</th><td><div class="sg-wrap"><button class="btn btn--secondary">Cancelar</button><button class="btn btn--secondary btn--sm">Cancelar</button><button class="btn btn--secondary btn--lg">Cancelar</button></div></td></tr>
+      <tr><th scope="row">Con icono</th><td><div class="sg-wrap"><button class="btn btn--primary"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Nuevo movimiento</button><button class="btn btn--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg>Editar</button><button class="btn btn--danger-solid"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar definitivamente</button><button class="btn btn--icon btn--secondary" aria-label="Buscar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-search"/></svg></button><button class="btn btn--icon btn--ghost" aria-label="Más opciones"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-more"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--secondary btn--lg" aria-label="Filtros"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-filter"/></svg></button></div></td></tr>
+      </tbody></table></div>
+      <h3 class="sg-subhead">Estados</h3>
+      <div class="card"><div class="sg-stack">
+        <div class="sg-wrap"><span class="label" style="width:96px">Normal</span><button class="btn btn--primary">Guardar</button><button class="btn btn--secondary">Cancelar</button><button class="btn btn--ghost">Ver detalle</button><button class="btn btn--action"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Añadir</button><button class="btn btn--danger"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar</button></div>
+        <div class="sg-wrap"><span class="label" style="width:96px">Seleccionado</span><button class="btn btn--secondary" aria-pressed="true">Este mes</button><button class="btn btn--secondary" aria-pressed="false">Este año</button></div>
+        <div class="sg-wrap"><span class="label" style="width:96px">Cargando</span><button class="btn btn--primary" aria-busy="true">Guardando</button><button class="btn btn--secondary" aria-busy="true">Cargando</button></div>
+        <div class="sg-wrap"><span class="label" style="width:96px">Desactivado</span><button class="btn btn--primary" disabled>Guardar</button><button class="btn btn--secondary" disabled>Cancelar</button><button class="btn btn--ghost" disabled>Ver detalle</button><button class="btn btn--action" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Añadir</button><button class="btn btn--danger" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg>Eliminar</button></div>
+        <p class="meta">Interactivo: pasa el ratón o usa el tabulador para ver hover, pulsado y foco en cualquiera de los botones.</p>
+      </div></div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-forms">
+      <h2 id="sg-forms" class="section__title">Formularios</h2>
+      <div class="card">
+        <div class="sg-stack">
+          <div class="field field--required">
+            <span class="label" id="sg-type-l">Tipo de movimiento</span>
+            <div class="segmented segmented--block" role="group" aria-labelledby="sg-type-l">
+              <button type="button" aria-pressed="false">Ingreso</button>
+              <button type="button" aria-pressed="true">Gasto</button>
+              <button type="button" aria-pressed="false">Transferencia</button>
+            </div>
+          </div>
+          <div class="field field--required">
+            <label class="label" for="sg-amount">Importe</label>
+            <div class="input-affix input-affix--amount"><input class="input input--amount" id="sg-amount" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="input-affix__suffix">€</span></div>
+            <span class="field__hint">Se abre el teclado numérico con coma decimal.</span>
+          </div>
+          <div class="grid grid--2">
+            <div class="field field--required"><label class="label" for="sg-concept">Descripción</label><input class="input" id="sg-concept" placeholder="Ej.: supermercado"></div>
+            <div class="field"><label class="label" for="sg-qty">Campo numérico</label><input class="input" id="sg-qty" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+            <div class="field field--required"><label class="label" for="sg-account">Cuenta</label><select class="select" id="sg-account"><option>Cuenta corriente</option><option>Cuenta remunerada</option></select></div>
+            <div class="field"><label class="label" for="sg-cat">Categoría</label><select class="select" id="sg-cat"><option>Alimentación</option><option>Ocio</option><option>Transporte</option><option>Vivienda</option></select></div>
+            <div class="field field--required"><label class="label" for="sg-date">Fecha</label><input class="input" id="sg-date" type="date" value="2026-12-05"></div>
+            <div class="field"><label class="label" for="sg-search">Con icono</label><div class="input-affix input-affix--icon"><span class="input-affix__icon"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-search"/></svg></span><input class="input" id="sg-search" type="search" placeholder="Buscar movimientos"></div></div>
+          </div>
+          <div class="field"><label class="label" for="sg-note">Notas</label><textarea class="input textarea" id="sg-note" rows="3" placeholder="Opcional"></textarea></div>
+          <label class="check"><input type="checkbox" checked><span>Movimiento recurrente</span></label>
+        </div>
+      </div>
+      <h3 class="sg-subhead">Estados del campo</h3>
+      <div class="card grid grid--2">
+        <div class="field"><label class="label" for="sg-s1">Normal</label><input class="input" id="sg-s1" value="Supermercado"></div>
+        <div class="field"><label class="label" for="sg-s2">Con foco (tabulador)</label><input class="input" id="sg-s2" value="Supermercado" style="border-color:var(--color-focus-ring);box-shadow:0 0 0 3px var(--color-accent-soft)"></div>
+        <div class="field"><label class="label" for="sg-s3">Con error</label><input class="input" id="sg-s3" aria-invalid="true" aria-describedby="sg-s3e" value="abc"><span class="field__error" id="sg-s3e"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Introduce un importe válido.</span></div>
+        <div class="field"><label class="label" for="sg-s4">Desactivado</label><input class="input" id="sg-s4" disabled placeholder="No editable"></div>
+        <div class="field"><label class="label" for="sg-s5">Solo lectura</label><input class="input" id="sg-s5" readonly value="12/05/2026"></div>
+        <div class="field"><span class="label">Casillas</span>
+          <label class="check"><input type="checkbox"><span>Sin marcar</span></label>
+          <label class="check"><input type="checkbox" aria-invalid="true"><span>Con error</span></label>
+          <label class="check"><input type="checkbox" disabled><span>Desactivada</span></label></div>
+      </div>
+      <div class="form-actions" style="margin-top:var(--sp-4)"><button class="btn btn--secondary">Cancelar</button><button class="btn btn--primary">Guardar movimiento</button></div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-table">
+      <h2 id="sg-table" class="section__title">Tablas y listados</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Un solo marcado. Cuando la tarjeta mide menos de 760 px cada fila se convierte en una tarjeta compacta: descripción e importe arriba; fecha, categoría, cuenta y acciones debajo. La segunda fila de ejemplo está seleccionada.</p>
+      <div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody><tr><td class="tx-col-date">1 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--income" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg></span><span>Nómina</span></td><td class="tx-col-type"><span class="badge">Ingreso</span></td><td class="tx-col-cat">Ingresos</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--positive">+2.150,00&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr aria-selected="true"><td class="tx-col-date">2 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--expense" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg></span><span>Supermercado con un nombre muy largo para probar el recorte</span></td><td class="tx-col-type"><span class="badge">Gasto</span></td><td class="tx-col-cat">Alimentación</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--negative">−64,20&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr><td class="tx-col-date">3 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--neutral" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg></span><span>A cuenta remunerada</span></td><td class="tx-col-type"><span class="badge">Transferencia</span></td><td class="tx-col-cat">Transferencia</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--neutral">300,00&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr><td class="tx-col-date">8 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--pending" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg></span><span>Recibo de la luz</span></td><td class="tx-col-type"><span class="badge badge--pending">Pendiente</span></td><td class="tx-col-cat">Suministros</td><td class="tx-col-acc">Tarjeta</td><td class="num amount amount--sm amount--pending">−42,80&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr></tbody></table></div>
+      <h3 class="sg-subhead">Versión compacta (ancho de móvil)</h3>
+      <div style="max-width:360px"><div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody><tr><td class="tx-col-date">1 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--income" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg></span><span>Nómina</span></td><td class="tx-col-type"><span class="badge">Ingreso</span></td><td class="tx-col-cat">Ingresos</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--positive">+2.150,00&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr><td class="tx-col-date">2 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--expense" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg></span><span>Supermercado con un nombre muy largo para probar el recorte</span></td><td class="tx-col-type"><span class="badge">Gasto</span></td><td class="tx-col-cat">Alimentación</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--negative">−64,20&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr><td class="tx-col-date">3 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--neutral" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg></span><span>A cuenta remunerada</span></td><td class="tx-col-type"><span class="badge">Transferencia</span></td><td class="tx-col-cat">Transferencia</td><td class="tx-col-acc">Cuenta corriente</td><td class="num amount amount--sm amount--neutral">300,00&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr><tr><td class="tx-col-date">8 dic</td><td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico"><svg class="icon icon--sm icon--pending" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg></span><span>Recibo de la luz</span></td><td class="tx-col-type"><span class="badge badge--pending">Pendiente</span></td><td class="tx-col-cat">Suministros</td><td class="tx-col-acc">Tarjeta</td><td class="num amount amount--sm amount--pending">−42,80&nbsp;€</td><td class="tx-col-act"><span class="tx-cell-actions"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Editar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg></button><button class="btn btn--icon btn--ghost btn--sm" aria-label="Eliminar movimiento"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg></button></span></td></tr></tbody></table></div></div>
+      <div class="grid grid--2" style="margin-top:var(--sp-4)">
+        <div class="empty"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg><h3>Sin movimientos</h3><p>Cuando añadas un movimiento, aparecerá aquí.</p><button class="btn btn--secondary btn--sm">Añadir</button></div>
+        <div class="notice notice--error" role="alert"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg><span><span class="notice__title">No se han podido cargar los movimientos</span>Comprueba la conexión e inténtalo de nuevo.</span></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-cards">
+      <h2 id="sg-cards" class="section__title">Tarjetas</h2>
+      <h3 class="sg-subhead" style="margin-top:0">Resumen</h3>
+      <div class="grid grid--4">
+        <div class="card stat"><div class="stat__head"><span class="label">Ingresos</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg></div><span class="amount amount--md amount--positive">2.150,00&nbsp;€</span><span class="stat__delta">+120,00&nbsp;€ vs. mes anterior</span></div>
+        <div class="card stat"><div class="stat__head"><span class="label">Gastos</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg></div><span class="amount amount--md amount--negative">1.737,90&nbsp;€</span><span class="stat__delta">−85,40&nbsp;€ vs. mes anterior</span></div>
+        <div class="card stat"><div class="stat__head"><span class="label">Ahorro mensual</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg></div><span class="amount amount--md ">412,10&nbsp;€</span><span class="stat__delta">19 % de los ingresos</span></div>
+        <div class="card stat"><div class="stat__head"><span class="label">Patrimonio total</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg></div><span class="amount amount--md ">24.680<span class="amount__decimals">,35&nbsp;€</span></span><span class="stat__delta">+412,10&nbsp;€ este mes</span></div>
+      </div>
+      <h3 class="sg-subhead">Cuentas</h3>
+      <div class="grid grid--3">
+        <div class="card item-card "><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><div class="item-card__title"><span class="item-card__name">Santander</span><span class="meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg>Cuenta bancaria</span></div></div><span class="amount amount--lg">3.420,15&nbsp;€</span><div class="item-card__foot"><span>Saldo disponible</span><span></span></div></div>
+        <div class="card item-card "><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><div class="item-card__title"><span class="item-card__name">Trade Republic</span><span class="meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-account-interest"/></svg>Cuenta remunerada</span></div></div><span class="amount amount--lg">12.960,20&nbsp;€</span><div class="item-card__foot"><span><span class="badge badge--positive">Remunerada</span></span><span>Rentabilidad 2,25 % TAE</span></div></div>
+        <div class="card item-card card--selected"><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><div class="item-card__title"><span class="item-card__name">Revolut</span><span class="meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg>Cuenta bancaria</span></div></div><span class="amount amount--lg">−310,40&nbsp;€</span><div class="item-card__foot"><span>Saldo disponible</span><span></span></div></div>
+      </div>
+      <p class="meta" style="margin-top:var(--sp-2)">La tercera tarjeta muestra el estado seleccionado.</p>
+      <h3 class="sg-subhead">Objetivos de ahorro</h3>
+      <div class="grid grid--3">
+        <div class="card item-card "><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-goals"/></svg></span><div class="item-card__title"><span class="item-card__name">Fondo de emergencia</span><span class="meta">Hasta jun 2027</span></div><span class="badge badge--secondary">72 %</span></div><div class="item-card__sum"><span class="amount amount--lg">8.300,00</span><span class="meta">de 11.500,00&nbsp;€</span></div><div class="progress progress--positive" role="progressbar" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de Fondo de emergencia"><div class="progress__bar" style="width:72%"></div></div><div class="item-card__foot"><span>Faltan 3.200,00&nbsp;€</span></div></div>
+        <div class="card item-card "><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-goals"/></svg></span><div class="item-card__title"><span class="item-card__name">Vacaciones</span><span class="meta">Hasta jun 2027</span></div><span class="badge badge--secondary">52 %</span></div><div class="item-card__sum"><span class="amount amount--lg">1.050,00</span><span class="meta">de 2.000,00&nbsp;€</span></div><div class="progress progress--positive" role="progressbar" aria-valuenow="52" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de Vacaciones"><div class="progress__bar" style="width:52%"></div></div><div class="item-card__foot"><span>Faltan 950,00&nbsp;€</span></div></div>
+        <div class="card item-card "><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-goals"/></svg></span><div class="item-card__title"><span class="item-card__name">Entrada coche</span><span class="meta">Hasta jun 2027</span></div><span class="badge badge--secondary">100 %</span></div><div class="item-card__sum"><span class="amount amount--lg">3.000,00</span><span class="meta">de 3.000,00&nbsp;€</span></div><div class="progress progress--positive" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de Entrada coche"><div class="progress__bar" style="width:100%"></div></div><div class="item-card__foot"><span>Faltan 0,00&nbsp;€</span></div></div>
+      </div>
+      <h3 class="sg-subhead">Presupuestos</h3>
+      <div class="grid grid--3">
+        <div class="card item-card"><div class="item-card__head"><span class="icon-box icon-box--sm"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg></span><div class="item-card__title"><span class="item-card__name">Alimentación</span></div></div><div class="item-card__sum"><span class="amount amount--md">210,00&nbsp;€</span><span class="meta">de 350,00&nbsp;€</span></div><div class="progress" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="Presupuesto de Alimentación consumido"><div class="progress__bar" style="width:60%"></div></div><div class="item-card__foot"><span>Quedan 140,00&nbsp;€</span><span>60 % consumido</span></div></div>
+        <div class="card item-card"><div class="item-card__head"><span class="icon-box icon-box--sm"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg></span><div class="item-card__title"><span class="item-card__name">Ocio</span></div><span class="badge badge--warning">Aviso</span></div><div class="item-card__sum"><span class="amount amount--md">135,00&nbsp;€</span><span class="meta">de 150,00&nbsp;€</span></div><div class="progress progress--warning" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" aria-label="Presupuesto de Ocio consumido"><div class="progress__bar" style="width:90%"></div></div><div class="item-card__foot"><span>Quedan 15,00&nbsp;€</span><span>90 % consumido</span></div></div>
+        <div class="card item-card"><div class="item-card__head"><span class="icon-box icon-box--sm"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg></span><div class="item-card__title"><span class="item-card__name">Transporte</span></div><span class="badge badge--negative">Excedido</span></div><div class="item-card__sum"><span class="amount amount--md">68,00&nbsp;€</span><span class="meta">de 60,00&nbsp;€</span></div><div class="progress progress--negative" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Presupuesto de Transporte consumido"><div class="progress__bar" style="width:100%"></div></div><div class="item-card__foot"><span>Excedido en 8,00&nbsp;€</span><span>113 % consumido</span></div></div>
+      </div>
+      <h3 class="sg-subhead">Estados de una tarjeta</h3>
+      <div class="grid grid--4">
+        <div class="card"><span class="label">Normal</span></div>
+        <div class="card card--interactive" tabindex="0"><span class="label">Interactiva (hover / foco)</span></div>
+        <div class="card card--error"><span class="label">Error</span></div>
+        <div class="card card--disabled"><span class="label">Desactivada</span></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-progress">
+      <h2 id="sg-progress" class="section__title">Barras de progreso</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Blanco: progreso neutro. Verde: objetivo de ahorro. Dorado: aviso (≥ 80 %). Rojo: excedido. Sin animaciones salvo un ajuste de anchura de 300 ms.</p>
+      <div class="card grid grid--2">
+        <div class="progress-field"><div class="progress-field__row"><span>Progreso económico</span><span class="amount amount--xs">45 %</span></div><div class="progress" role="progressbar" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso económico"><div class="progress__bar" style="width:45%"></div></div></div>
+        <div class="progress-field"><div class="progress-field__row"><span>Objetivo de ahorro</span><span class="amount amount--xs">72 %</span></div><div class="progress progress--lg progress--positive" role="progressbar" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100" aria-label="Objetivo de ahorro"><div class="progress__bar" style="width:72%"></div></div></div>
+        <div class="progress-field"><div class="progress-field__row"><span>Presupuesto · aviso</span><span class="amount amount--xs">90 %</span></div><div class="progress progress--warning" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" aria-label="Presupuesto cerca del límite"><div class="progress__bar" style="width:90%"></div></div></div>
+        <div class="progress-field"><div class="progress-field__row"><span>Presupuesto · excedido</span><span class="amount amount--xs">100 %</span></div><div class="progress progress--negative" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Presupuesto excedido"><div class="progress__bar" style="width:100%"></div></div></div>
+      </div>
+    </section>
+    <!-- ============ 7. ICONOGRAFÍA ============ -->
+    <section class="section" aria-labelledby="sg-icons">
+      <h2 id="sg-icons" class="section__title">Iconografía</h2>
+      <p class="text-secondary" style="margin-bottom:var(--type-gap-md)">Biblioteca única: Lucide (lineal). Trazo 1,5 a 18 px. Todos heredan el color de su contexto.</p>
+      <div class="card">
+        <div class="sg-icon-group"><span class="label">Navegación</span>
+          <div class="sg-icons">
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg><b>Inicio</b><code>home</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg><b>Movimientos</b><code>movements</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg><b>Cuentas</b><code>accounts</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg><b>Ahorros</b><code>savings</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg><b>Presupuestos</b><code>budget</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg><b>Informes</b><code>reports</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-categories"/></svg><b>Categorías</b><code>categories</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-settings"/></svg><b>Ajustes</b><code>settings</code></span>
+          </div>
+        </div>
+        <div class="sg-icon-group"><span class="label">Movimientos</span>
+          <div class="sg-icons">
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg><b>Ingreso</b><code>income</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg><b>Gasto</b><code>expense</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg><b>Transferencia</b><code>transfer</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-interest"/></svg><b>Intereses</b><code>interest</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-edit"/></svg><b>Editar</b><code>edit</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-delete"/></svg><b>Eliminar</b><code>delete</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-search"/></svg><b>Buscar</b><code>search</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-filter"/></svg><b>Filtros</b><code>filter</code></span>
+          </div>
+        </div>
+        <div class="sg-icon-group"><span class="label">Cuentas</span>
+          <div class="sg-icons">
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg><b>Cuenta bancaria / entidad</b><code>bank</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-account-interest"/></svg><b>Cuenta remunerada</b><code>account-interest</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg><b>Saldo</b><code>balance</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-history"/></svg><b>Historial</b><code>history</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg><b>Información</b><code>info</code></span>
+          </div>
+        </div>
+        <div class="sg-icon-group"><span class="label">Ahorros</span>
+          <div class="sg-icons">
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-goals"/></svg><b>Objetivos</b><code>goals</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-progress"/></svg><b>Progreso</b><code>progress</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-contribution"/></svg><b>Aportación</b><code>contribution</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-withdrawal"/></svg><b>Retirada</b><code>withdrawal</code></span>
+          </div>
+        </div>
+        <div class="sg-icon-group"><span class="label">Interfaz</span>
+          <div class="sg-icons">
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg><b>Añadir</b><code>plus</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg><b>Cerrar</b><code>close</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-back"/></svg><b>Volver</b><code>back</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expand"/></svg><b>Expandir</b><code>expand</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-collapse"/></svg><b>Contraer</b><code>collapse</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg><b>Calendario</b><code>calendar</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-menu"/></svg><b>Menú</b><code>menu</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-more"/></svg><b>Más opciones</b><code>more</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg><b>Confirmación</b><code>check</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><b>Aviso</b><code>warning</code></span>
+            <span><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg><b>Error</b><code>error</code></span>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="sg-subhead">Tamaños</h3>
+      <div class="card sg-wrap" style="gap:var(--sp-8)">
+        <span class="icon-label meta"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg>xs · 14</span>
+        <span class="icon-label meta"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg>sm · 16</span>
+        <span class="icon-label meta"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg>md · 18</span>
+        <span class="icon-label meta"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg>lg · 20</span>
+        <span class="icon-label meta"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-balance"/></svg>xl · 24</span>
+      </div>
+
+      <h3 class="sg-subhead">Color según significado</h3>
+      <div class="card sg-wrap" style="gap:var(--sp-6)">
+        <span class="icon-label meta"><svg class="icon icon--income" aria-hidden="true" focusable="false"><use href="sprite.svg#i-income"/></svg>Ingreso</span>
+        <span class="icon-label meta"><svg class="icon icon--income" aria-hidden="true" focusable="false"><use href="sprite.svg#i-interest"/></svg>Intereses</span>
+        <span class="icon-label meta"><svg class="icon icon--expense" aria-hidden="true" focusable="false"><use href="sprite.svg#i-expense"/></svg>Gasto</span>
+        <span class="icon-label meta"><svg class="icon icon--neutral" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg>Transferencia</span>
+        <span class="icon-label meta"><svg class="icon icon--pending" aria-hidden="true" focusable="false"><use href="sprite.svg#i-calendar"/></svg>Pendiente</span>
+        <span class="icon-label meta"><svg class="icon icon--success" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Confirmación</span>
+        <span class="icon-label meta"><svg class="icon icon--warning" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg>Aviso</span>
+        <span class="icon-label meta"><svg class="icon icon--error" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Error</span>
+        <span class="icon-label meta"><svg class="icon icon--info" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg>Información</span>
+        <span class="icon-label meta"><svg class="icon icon--accent" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg>Acción</span>
+      </div>
+
+      <h3 class="sg-subhead">Entidades</h3>
+      <div class="card card--flush">
+        <ul class="tx-list">
+          <li class="tx">
+            <span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span>
+            <div style="min-width:0"><div class="tx__title">Santander</div><div class="tx__meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuenta bancaria</div></div>
+            <span class="tx__amount amount amount--sm">3.420,15&nbsp;€</span>
+          </li>
+          <li class="tx">
+            <span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span>
+            <div style="min-width:0"><div class="tx__title">Revolut</div><div class="tx__meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuenta bancaria</div></div>
+            <span class="tx__amount amount amount--sm">640,00&nbsp;€</span>
+          </li>
+          <li class="tx">
+            <span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span>
+            <div style="min-width:0"><div class="tx__title">Trade Republic</div><div class="tx__meta icon-label icon-label--tight"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-account-interest"/></svg>Cuenta remunerada</div></div>
+            <span class="tx__amount amount amount--sm">12.960,20&nbsp;€</span>
+          </li>
+        </ul>
+      </div>
+      <p class="meta" style="margin-top:var(--sp-3)">Sin logotipos: nombre de la entidad en texto y un icono bancario neutro. Saldos de ejemplo.</p>
+    </section>
+
+    <section class="section" aria-labelledby="sg-charts">
+      <h2 id="sg-charts" class="section__title">Gráficas</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Solo estilos base con formas de ejemplo, sin datos reales. Ingresos en verde y gastos en rojo, como en los importes; la distribución usa una escala neutra con dorado y rosa para no confundirse con ingresos o gastos. Rejilla fina, ejes en gris auxiliar, leyenda siempre visible y sin sombras ni degradados.</p>
+      <div class="grid grid--2">
+        <div class="card chart"><div class="chart__head"><h3>Evolución</h3><span class="meta">Último año</span></div><svg class="chart__plot" viewBox="0 0 300 200" preserveAspectRatio="none" role="img" aria-label="Ejemplo de estilo, sin datos"><g class="chart__grid"><line x1="0" x2="300" y1="0" y2="0"/><line x1="0" x2="300" y1="50" y2="50"/><line x1="0" x2="300" y1="100" y2="100"/><line x1="0" x2="300" y1="150" y2="150"/><line x1="0" x2="300" y1="199" y2="199"/></g><polygon class="chart__area s-line" points="0,199 0,150 60,130 120,140 180,90 240,100 300,50 300,199"/><polyline class="chart__line s-line" points="0,150 60,130 120,140 180,90 240,100 300,50"/><polyline class="chart__line chart__line--compare" points="0,160 60,150 120,150 180,130 240,125 300,110"/></svg><div class="chart__x" aria-hidden="true"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Dic</span></div><ul class="chart-legend"><li class="chart-legend__item s-line">Este año</li><li class="chart-legend__item" style="--s:var(--chart-compare)">Año anterior</li></ul></div>
+        <div class="card chart"><div class="chart__head"><h3>Distribución</h3><span class="meta">Gastos por categoría</span></div><div class="chart__split"><svg class="chart__donut" viewBox="0 0 100 100" role="img" aria-label="Ejemplo de estilo, sin datos"><g transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="40" stroke="var(--chart-grid)"/><circle class="c1" cx="50" cy="50" r="40" stroke="var(--s)" stroke-dasharray="100 151.3" stroke-dashoffset="0"/><circle class="c2" cx="50" cy="50" r="40" stroke="var(--s)" stroke-dasharray="70 181.3" stroke-dashoffset="-104"/><circle class="c3" cx="50" cy="50" r="40" stroke="var(--s)" stroke-dasharray="45 206.3" stroke-dashoffset="-178"/><circle class="c4" cx="50" cy="50" r="40" stroke="var(--s)" stroke-dasharray="24 227.3" stroke-dashoffset="-227"/></g></svg><ul class="chart-legend"><li class="chart-legend__item c1">Alimentación<span class="amount amount--xs">40 %</span></li><li class="chart-legend__item c2">Vivienda<span class="amount amount--xs">28 %</span></li><li class="chart-legend__item c3">Ocio<span class="amount amount--xs">18 %</span></li><li class="chart-legend__item c4">Otros<span class="amount amount--xs">10 %</span></li></ul></div></div>
+        <div class="card chart"><div class="chart__head"><h3>Ingresos y gastos</h3><span class="meta">Comparativa mensual</span></div><svg class="chart__plot" viewBox="0 0 300 200" preserveAspectRatio="none" role="img" aria-label="Ejemplo de estilo, sin datos"><g class="chart__grid"><line x1="0" x2="300" y1="0" y2="0"/><line x1="0" x2="300" y1="50" y2="50"/><line x1="0" x2="300" y1="100" y2="100"/><line x1="0" x2="300" y1="150" y2="150"/><line x1="0" x2="300" y1="199" y2="199"/></g><rect class="chart__bar s-income" x="8" y="89" width="16" height="110" rx="2"/><rect class="chart__bar s-expense" x="27" y="119" width="16" height="80" rx="2"/><rect class="chart__bar s-income" x="58" y="79" width="16" height="120" rx="2"/><rect class="chart__bar s-expense" x="77" y="104" width="16" height="95" rx="2"/><rect class="chart__bar s-income" x="108" y="99" width="16" height="100" rx="2"/><rect class="chart__bar s-expense" x="127" y="89" width="16" height="110" rx="2"/><rect class="chart__bar s-income" x="158" y="69" width="16" height="130" rx="2"/><rect class="chart__bar s-expense" x="177" y="109" width="16" height="90" rx="2"/><rect class="chart__bar s-income" x="208" y="74" width="16" height="125" rx="2"/><rect class="chart__bar s-expense" x="227" y="99" width="16" height="100" rx="2"/><rect class="chart__bar s-income" x="258" y="59" width="16" height="140" rx="2"/><rect class="chart__bar s-expense" x="277" y="114" width="16" height="85" rx="2"/></svg><div class="chart__x" aria-hidden="true"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Dic</span></div><ul class="chart-legend"><li class="chart-legend__item s-income">Ingresos</li><li class="chart-legend__item s-expense">Gastos</li></ul></div>
+        <div class="card chart"><div class="chart__head"><h3>Patrimonio</h3><span class="meta">Evolución total</span></div><svg class="chart__plot" viewBox="0 0 300 200" preserveAspectRatio="none" role="img" aria-label="Ejemplo de estilo, sin datos"><g class="chart__grid"><line x1="0" x2="300" y1="0" y2="0"/><line x1="0" x2="300" y1="50" y2="50"/><line x1="0" x2="300" y1="100" y2="100"/><line x1="0" x2="300" y1="150" y2="150"/><line x1="0" x2="300" y1="199" y2="199"/></g><polygon class="chart__area s-accent" points="0,199 0,160 100,140 200,100 300,40 300,199"/><polyline class="chart__line s-accent" points="0,160 100,140 200,100 300,40"/></svg><div class="chart__x" aria-hidden="true"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Dic</span></div><ul class="chart-legend"><li class="chart-legend__item s-accent">Patrimonio total</li></ul></div>
+        <div class="card chart"><div class="chart__head"><h3>Intereses</h3><span class="meta">Acumulados</span></div><svg class="chart__plot" viewBox="0 0 300 200" preserveAspectRatio="none" role="img" aria-label="Ejemplo de estilo, sin datos"><g class="chart__grid"><line x1="0" x2="300" y1="0" y2="0"/><line x1="0" x2="300" y1="50" y2="50"/><line x1="0" x2="300" y1="100" y2="100"/><line x1="0" x2="300" y1="150" y2="150"/><line x1="0" x2="300" y1="199" y2="199"/></g><rect class="chart__bar s-interest" x="16" y="179" width="22" height="20" rx="2"/><rect class="chart__bar s-interest" x="66" y="165" width="22" height="34" rx="2"/><rect class="chart__bar s-interest" x="116" y="151" width="22" height="48" rx="2"/><rect class="chart__bar s-interest" x="166" y="137" width="22" height="62" rx="2"/><rect class="chart__bar s-interest" x="216" y="115" width="22" height="84" rx="2"/><rect class="chart__bar s-interest" x="266" y="99" width="22" height="100" rx="2"/><polyline class="chart__line s-interest" style="opacity:.5" points="27,175 77,155 127,130 177,110 227,85 277,60"/></svg><div class="chart__x" aria-hidden="true"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Dic</span></div><ul class="chart-legend"><li class="chart-legend__item s-interest">Intereses recibidos</li></ul></div>
+        <div class="card chart"><div class="chart__head"><h3>Sin datos</h3></div><div class="empty" style="border:0;padding:var(--sp-6)"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg><p>Aún no hay datos suficientes para esta gráfica.</p></div></div>
+      </div>
+      <h3 class="sg-subhead">Información al pasar el cursor</h3>
+      <div class="chart-tooltip"><span class="meta">Octubre</span><span class="amount amount--sm amount--positive">+2.150,00&nbsp;€</span><span class="amount amount--sm amount--negative">−1.737,90&nbsp;€</span></div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-modals">
+      <h2 id="sg-modals" class="section__title">Modales y mensajes</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Elemento nativo <code>&lt;dialog&gt;</code>: foco atrapado, Esc para cerrar y fondo atenuado. En móvil se muestra como hoja inferior. Los ejemplos están abiertos en línea; el botón «Abrir como modal» los muestra a pantalla completa.</p>
+      <div class="grid grid--2">
+        <div class="sg-stack"><span class="label">Confirmación</span>
+        <dialog class="modal modal--inline" id="m-confirm" aria-labelledby="m-confirm-t" open>
+        <div class="modal__head"><h3 class="modal__title" id="m-confirm-t">¿Descartar los cambios?</h3><form method="dialog"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Cerrar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></form></div>
+        <div class="modal__body"><p>Has modificado este movimiento. Si sales ahora, se perderán los cambios.</p></div><div class="modal__foot"><form method="dialog" style="display:contents"><button class="btn btn--secondary">Seguir editando</button></form><form method="dialog" style="display:contents"><button class="btn btn--primary">Descartar</button></form></div></dialog>
+        <button class="btn btn--secondary btn--sm" data-open="m-confirm">Abrir como modal</button></div>
+        <div class="sg-stack"><span class="label">Confirmación de eliminación</span>
+        <dialog class="modal modal--inline" id="m-delete" aria-labelledby="m-delete-t" open>
+        <div class="modal__head"><h3 class="modal__title" id="m-delete-t">Eliminar movimiento</h3><form method="dialog"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Cerrar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></form></div>
+        <div class="modal__lead"><span class="icon-box icon--error" style="color:var(--color-error)"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg></span></div><div class="modal__body"><p>Se eliminará «Supermercado» de 64,20&nbsp;€. Esta acción no se puede deshacer.</p></div><div class="modal__foot"><form method="dialog" style="display:contents"><button class="btn btn--secondary">Cancelar</button></form><form method="dialog" style="display:contents"><button class="btn btn--danger-solid">Eliminar</button></form></div></dialog>
+        <button class="btn btn--secondary btn--sm" data-open="m-delete">Abrir como modal</button></div>
+        <div class="sg-stack"><span class="label">Creación</span>
+        <dialog class="modal modal--inline" id="m-create" aria-labelledby="m-create-t" open>
+        <div class="modal__head"><h3 class="modal__title" id="m-create-t">Nuevo movimiento</h3><form method="dialog"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Cerrar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></form></div>
+        <div class="modal__body"><div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento"><button type="button" aria-pressed="false">Ingreso</button><button type="button" aria-pressed="true">Gasto</button><button type="button" aria-pressed="false">Transferencia</button></div>
+<div class="field field--required"><label class="label" for="m-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="m-amount" inputmode="decimal" placeholder="0,00"><span class="input-affix__suffix">€</span></div></div>
+<div class="field field--required"><label class="label" for="m-desc">Descripción</label><input class="input" id="m-desc" placeholder="Ej.: supermercado"></div>
+<div class="field"><label class="label" for="m-acc">Cuenta</label><select class="select" id="m-acc"><option>Cuenta corriente</option><option>Cuenta remunerada</option></select></div></div><div class="modal__foot"><form method="dialog" style="display:contents"><button class="btn btn--secondary">Cancelar</button></form><form method="dialog" style="display:contents"><button class="btn btn--primary">Guardar</button></form></div></dialog>
+        <button class="btn btn--secondary btn--sm" data-open="m-create">Abrir como modal</button></div>
+        <div class="sg-stack"><span class="label">Edición</span>
+        <dialog class="modal modal--inline" id="m-edit" aria-labelledby="m-edit-t" open>
+        <div class="modal__head"><h3 class="modal__title" id="m-edit-t">Editar movimiento</h3><form method="dialog"><button class="btn btn--icon btn--ghost btn--sm" aria-label="Cerrar"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></form></div>
+        <div class="modal__body"><div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento"><button type="button" aria-pressed="false">Ingreso</button><button type="button" aria-pressed="true">Gasto</button><button type="button" aria-pressed="false">Transferencia</button></div>
+<div class="field field--required"><label class="label" for="e-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="e-amount" inputmode="decimal" value="64,20"><span class="input-affix__suffix">€</span></div></div>
+<div class="field field--required"><label class="label" for="e-desc">Descripción</label><input class="input" id="e-desc" value="Supermercado"></div>
+<div class="field"><label class="label" for="e-acc">Cuenta</label><select class="select" id="e-acc"><option>Cuenta corriente</option><option>Cuenta remunerada</option></select></div></div><div class="modal__foot"><form method="dialog" style="display:contents"><button class="btn btn--secondary">Cancelar</button></form><form method="dialog" style="display:contents"><button class="btn btn--primary">Guardar cambios</button></form></div></dialog>
+        <button class="btn btn--secondary btn--sm" data-open="m-edit">Abrir como modal</button></div>
+      </div>
+      <h3 class="sg-subhead">Mensajes</h3>
+      <div class="sg-stack">
+        <div class="notice notice--success toast" role="status"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg><span>Movimiento guardado correctamente.</span><button class="btn btn--icon btn--ghost btn--sm notice__close" aria-label="Cerrar mensaje"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></div>
+        <div class="notice notice--error toast" role="alert"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg><span><span class="notice__title">No se ha podido guardar</span>Revisa el importe e inténtalo de nuevo.</span><button class="btn btn--icon btn--ghost btn--sm notice__close" aria-label="Cerrar mensaje"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></div>
+        <div class="notice notice--warning toast" role="status"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span>Has usado el 90 % del presupuesto de Ocio.</span><button class="btn btn--icon btn--ghost btn--sm notice__close" aria-label="Cerrar mensaje"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-close"/></svg></button></div>
+        <p class="meta">Los mensajes flotantes (<code>.toast</code>) se colocan dentro de <code>.toast-region</code>: abajo a la derecha en escritorio y sobre la barra inferior en móvil. Los avisos dentro de la página usan solo <code>.notice</code>.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="sg-states6">
+      <h2 id="sg-states6" class="section__title">Estados visuales</h2>
+      <p class="sg-note" style="margin-bottom:var(--sp-4)">Hover solo con puntero (nunca imprescindible en móvil). Foco: anillo rosa de 2 px. Active: un paso de fondo, sin cambio de tamaño. Ningún estado depende solo del color.</p>
+
+      <h3 class="sg-subhead" style="margin-top:0">Seleccionado: filtros, periodos y categorías</h3>
+      <div class="card"><div class="sg-stack">
+        <div class="sg-wrap" role="group" aria-label="Periodo"><button class="chip" type="button" aria-pressed="true"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Este mes</button><button class="chip" type="button" aria-pressed="false"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Trimestre</button><button class="chip" type="button" aria-pressed="false"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Año</button><button class="chip" type="button" aria-pressed="false" disabled><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Personalizado</button></div>
+        <div class="sg-wrap" role="group" aria-label="Categorías"><button class="chip" type="button" aria-pressed="true"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Alimentación</button><button class="chip" type="button" aria-pressed="true"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Ocio</button><button class="chip" type="button" aria-pressed="false"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Transporte</button><button class="chip" type="button" aria-pressed="false"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Vivienda</button></div>
+        <div class="grid grid--3"><div class="card card--selected card--interactive" tabindex="0"><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><span class="item-card__name">Santander</span><span class="badge badge--accent">Seleccionada</span></div></div><div class="card card--interactive" tabindex="0"><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><span class="item-card__name">Revolut</span></div></div><div class="card card--disabled" aria-disabled="true"><div class="item-card__head"><span class="icon-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-bank"/></svg></span><span class="item-card__name">Cuenta cerrada</span></div></div></div>
+      </div></div>
+
+      <h3 class="sg-subhead">Errores de validación</h3>
+      <div class="notice notice--error" role="alert"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg><span><span class="notice__title">Revisa 4 campos antes de guardar</span><ul class="notice__list"><li><a href="#v-desc">Descripción obligatoria</a></li><li><a href="#v-amount">Importe no válido</a></li><li><a href="#v-date">Fecha incorrecta</a></li><li><a href="#v-acc">Cuenta sin seleccionar</a></li></ul></span></div>
+      <div class="card grid grid--2" style="margin-top:var(--sp-4)">
+        <div class="field field--required"><label class="label" for="v-desc">Descripción</label><input class="input" id="v-desc" aria-invalid="true" aria-describedby="v-desc-e"><span class="field__error" id="v-desc-e"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Este campo es obligatorio.</span></div>
+        <div class="field field--required"><label class="label" for="v-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="v-amount" inputmode="decimal" value="12,5,0" aria-invalid="true" aria-describedby="v-amount-e"><span class="input-affix__suffix">€</span></div><span class="field__error" id="v-amount-e"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Introduce un importe válido, por ejemplo 12,50.</span></div>
+        <div class="field field--required"><label class="label" for="v-date">Fecha</label><input class="input" id="v-date" type="date" value="2027-03-01" aria-invalid="true" aria-describedby="v-date-e"><span class="field__error" id="v-date-e"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>La fecha no puede ser posterior a hoy.</span></div>
+        <div class="field field--required"><label class="label" for="v-acc">Cuenta</label><select class="select" id="v-acc" aria-invalid="true" aria-describedby="v-acc-e"><option value="">Selecciona una cuenta</option><option>Cuenta corriente</option></select><span class="field__error" id="v-acc-e"><svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Selecciona una cuenta.</span></div>
+      </div>
+
+      <h3 class="sg-subhead">Éxito, aviso y sincronización</h3>
+      <div class="card"><div class="sg-stack">
+        <div class="sg-wrap"><span class="status status--success"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Cambios guardados</span><span class="status status--success"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Datos actualizados</span><span class="status status--success"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-check"/></svg>Configuración aplicada</span></div>
+        <div class="sg-wrap"><span class="status status--warning"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg>Presupuesto de Ocio al 90 %</span><span class="status status--pending"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-history"/></svg>Sincronización pendiente</span><span class="status status--warning"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg>Requiere revisión</span><span class="status status--error"><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>Error de sincronización</span></div>
+        <div class="notice notice--warning" role="status"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span><span class="notice__title">No se ha podido sincronizar</span>Tus cambios se guardarán en este dispositivo y se enviarán al recuperar la conexión.</span></div>
+        <div class="notice notice--info" role="status"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg><span>Los datos se actualizaron hace 5 minutos.</span></div>
+      </div></div>
+
+      <h3 class="sg-subhead">Carga</h3>
+      <div class="grid grid--2">
+        <div class="card" aria-busy="true"><div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Cargando movimientos…</div></div>
+        <div class="card" aria-busy="true"><div class="sg-stack" aria-hidden="true"><span class="skeleton skeleton--w40"></span><span class="skeleton skeleton--lg"></span><span class="skeleton skeleton--w70"></span></div><span class="visually-hidden" role="status">Cargando</span></div>
+      </div>
+
+      <h3 class="sg-subhead">Estados vacíos</h3>
+      <div class="grid grid--3">
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg><h3>Sin movimientos</h3><p>Los movimientos que registres aparecerán aquí.</p><button class="btn btn--primary btn--sm">Añadir movimiento</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg><h3>Sin cuentas</h3><p>Añade una cuenta para empezar a registrar saldos.</p><button class="btn btn--secondary btn--sm">Añadir cuenta</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg><h3>Sin presupuestos</h3><p>Define un límite mensual por categoría.</p><button class="btn btn--secondary btn--sm">Crear presupuesto</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-goals"/></svg><h3>Sin objetivos</h3><p>Crea un objetivo de ahorro para seguir su progreso.</p><button class="btn btn--secondary btn--sm">Crear objetivo</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-search"/></svg><h3>Sin resultados</h3><p>No hay coincidencias. Prueba con otros términos o quita filtros.</p><button class="btn btn--secondary btn--sm">Quitar filtros</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><h3>Sin conexión</h3><p>No se pueden cargar los datos. Comprueba tu conexión.</p><button class="btn btn--secondary btn--sm">Reintentar</button></div>
+        <div class="empty empty--compact"><svg class="icon icon--xl" aria-hidden="true" focusable="false"><use href="sprite.svg#i-history"/></svg><h3>Sincronización pendiente</h3><p>Hay cambios guardados solo en este dispositivo.</p><button class="btn btn--secondary btn--sm">Sincronizar ahora</button></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navegación inferior (móvil) -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <a class="nav__item" href="#" aria-current="page"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
+    <a class="nav__item" href="#"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
+    <a class="nav__item" href="#"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuentas</a>
+    <a class="nav__item" href="#"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg>Ahorros</a>
+    <a class="nav__item" href="#"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="sprite.svg#i-menu"/></svg>Menú</a>
+  </nav>
+</div>
+
+<script>
+  // Solo para la guía: alternar el control segmentado y abrir los ejemplos de modal.
+  document.querySelectorAll('.segmented').forEach(function (group) {
+    group.addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (!btn) return;
+      group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+    });
+  });
+  document.querySelectorAll('[data-open]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = document.getElementById(b.dataset.open);
+      d._skip = true; d.close(); d.classList.remove('modal--inline'); d.showModal();
+    });
+  });
+  document.querySelectorAll('dialog.modal--inline, dialog[id^="m-"]').forEach(function (d) {
+    d.addEventListener('close', function () { if (d._skip) { d._skip = false; return; } d.classList.add('modal--inline'); d.show(); });
+  });
+</script>
+</body>
+</html>

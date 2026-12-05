@@ -933,7 +933,7 @@ body:has(.modal[open]:not(.modal--inline)) { overflow: hidden; }
 
 /* ===== 3d) ESTRUCTURA DE ESCRITORIO (F2.1) =====
    Menú lateral fijo · cabecera superior · selector de mes y año · área de contenido · rejilla de tarjetas.
-   Solo tokens de F1. Se activa con .app--shell para no alterar la guía de estilo (index.html).
+   Solo tokens de F1. Se activa con .app--shell para no alterar la guía de estilo (guia.html).
    Un único scroll: el del documento (sin contenedores con scroll propio). */
 :root {
   --topbar-h: 72px;                 /* cabecera y bloque de marca del menú: misma altura, misma línea */
@@ -1086,7 +1086,7 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .more-sheet .nav { gap: var(--sp-1); }
 .more-sheet .nav__item { min-height: 48px; font-size: var(--text-body); }
 
-/* ===== 4) GUÍA DE ESTILO (solo para index.html de muestra; borrar cuando haya pantallas reales) ===== */
+/* ===== 4) GUÍA DE ESTILO (solo para guia.html de muestra; borrar cuando haya pantallas reales) ===== */
 /* Estilos exclusivos de la guía de estilo (no forman parte de la app). */
 .sg-note { max-width: 42ch; font-size: var(--text-aux); color: var(--color-text-muted); }
 
@@ -1132,3 +1132,22 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .sg-pad-b { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-top: var(--bw) solid var(--color-border-subtle); }
 .grid--2 > .card > .sg-type { grid-template-columns: 1fr; gap: var(--sp-1); }
 .sg-type > .btn { justify-self: start; }
+
+/* ===== 3e) ESTADOS GENERALES (F2.5) =====
+   Los estados reutilizan .empty, .notice, .toast, .loading, .spinner, .skeleton, .card, .field y .btn de F1.
+   Aquí solo hay disposición: pantalla completa (acceso y error) y ocultar hijos de sección. Ningún color ni componente nuevo. */
+.content > [hidden], .btn[hidden], .notice[hidden] { display: none; }   /* [hidden] no debe perder frente a display de .btn y .notice */
+.card[aria-busy="true"] { display: grid; gap: var(--sp-3); }
+.empty .form-actions { justify-content: center; }
+.state-page {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center;
+  padding: max(var(--sp-6), env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) max(var(--sp-6), env(safe-area-inset-bottom)) max(var(--sp-4), env(safe-area-inset-left));
+}
+.state-page__box { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: var(--sp-6); }
+.state-page__box > .wordmark { padding: 0; text-align: center; }
+.state-page .empty { border: 0; padding: var(--sp-6) 0; }
+.state-page .empty p { max-width: 40ch; }
+.state-form { display: flex; flex-direction: column; gap: var(--sp-5); }
+.empty .btn .icon { color: inherit; }   /* el icono de un botón dentro de un estado conserva el color del botón */
+.state-form > div:first-child { display: grid; gap: var(--sp-2); }

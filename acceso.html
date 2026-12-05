@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="color-scheme" content="dark">
+  <title>Iniciar sesión</title>
+  <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/dm-serif-display-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="state-page" id="main">
+  <div class="state-page__box">
+    <div class="wordmark">Nombre pendiente</div>
+
+    <section class="card" aria-labelledby="auth-title">
+      <form class="state-form" id="auth-form" novalidate>
+        <div>
+          <h1 id="auth-title">Iniciar sesión</h1>
+          <p class="meta">Accede para ver tus finanzas.</p>
+        </div>
+
+        <div class="field field--required">
+          <label class="label" for="auth-email">Correo electrónico</label>
+          <input class="input" id="auth-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre@correo.com">
+        </div>
+        <div class="field field--required">
+          <label class="label" for="auth-pass">Contraseña</label>
+          <input class="input" id="auth-pass" type="password" autocomplete="current-password">
+        </div>
+
+        <div class="notice notice--info" id="auth-notice" role="status" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-info"/></svg><span><span class="notice__title">Acceso no disponible todavía</span>El inicio de sesión se activará más adelante. Mientras tanto, puedes entrar a la aplicación.</span></div>
+
+        <button type="submit" class="btn btn--primary btn--lg btn--block">Iniciar sesión</button>
+        <a class="btn btn--ghost btn--block" href="index.html#inicio">Ir a Inicio</a>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+/* Solo estructura visual: valida el formato de los campos y no envía nada a ningún sitio (sin autenticación ni Supabase). */
+(function () {
+  var form = document.getElementById('auth-form'), notice = document.getElementById('auth-notice');
+  var email = document.getElementById('auth-email'), pass = document.getElementById('auth-pass');
+  var ICON = '<svg class="icon icon--xs" aria-hidden="true" focusable="false"><use href="sprite.svg#i-error"/></svg>';
+
+  function setError(input, msg) {
+    var field = input.closest('.field'), err = field.querySelector('.field__error');
+    if (!msg) { if (err) err.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); return; }
+    if (!err) { err = document.createElement('span'); err.className = 'field__error'; err.id = input.id + '-e'; field.appendChild(err); }
+    err.innerHTML = ICON + msg;
+    input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', err.id);
+  }
+  function check() {
+    var e = email.value.trim(), eMsg = !e ? 'Introduce tu correo electrónico.' : (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? 'Introduce un correo electrónico válido.' : '');
+    var pMsg = !pass.value ? 'Introduce tu contraseña.' : '';
+    setError(email, eMsg); setError(pass, pMsg);
+    return eMsg ? email : (pMsg ? pass : null);
+  }
+  [email, pass].forEach(function (i) { i.addEventListener('input', function () { setError(i, ''); notice.hidden = true; }); });
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var bad = check();
+    if (bad) { notice.hidden = true; bad.focus(); return; }
+    notice.hidden = false;
+  });
+})();
+</script>
+</body>
+</html>
