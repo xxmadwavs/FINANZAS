@@ -1,0 +1,254 @@
+/* Tipos de movimiento (F5.1): window.Movements. Reglas y acceso a datos; no pinta nada.
+   Tres tipos principales:
+     · Ingreso        → movements.type = 'ingreso'. Aumenta el saldo de su cuenta.
+     · Gasto          → movements.type = 'gasto'.   Reduce el saldo de su cuenta.
+     · Transferencia  → fila de transfers (origen ≠ destino). Mueve dinero entre dos cuentas: NO es ingreso ni gasto.
+   Intereses bancarios: son un INGRESO con la categoría «Intereses bancarios» (categories.kind = 'ingreso').
+     No es un cuarto tipo y no se escribe nunca type = 'interes'. Si la base de datos ya tiene filas antiguas con type = 'interes',
+     se leen como ingresos con la marca de intereses.
+   No crea tablas ni columnas: usa movements, transfers, categories y la vista account_ledger, que ya existen.
+   user_id se envía con el de la sesión; la política RLS «solo el propietario» solo admite filas propias.
+   Ninguna función de acceso a datos lanza: devuelve { ok, … } con el mensaje en español. */
+(function (global) {
+  'use strict';
+
+  var INTEREST_CATEGORY = 'Intereses bancarios';
+  var INTEREST_OPTION = '__intereses__';          // valor del selector cuando la categoría aún no existe: se crea al guardar
+  var PAGE = 1000, MAX_PAGES = 30;
+  var DESC_MAX = 200;
+
+  var TYPES = Object.freeze({
+    ingreso:       Object.freeze({ label: 'Ingreso',       plural: 'Ingresos',       sign: 1 }),
+    gasto:         Object.freeze({ label: 'Gasto',         plural: 'Gastos',         sign: -1 }),
+    transferencia: Object.freeze({ label: 'Transferencia', plural: 'Transferencias', sign: 0 })
+  });
+  var ORDER = Object.freeze(['ingreso', 'gasto', 'transferencia']);
+
+  var MSG = {
+    sinConfigurar: 'La conexión con Supabase no está configurada.',
+    red:           'No se ha podido conectar. Comprueba tu conexión e inténtalo de nuevo.',
+    generico:      'No se ha podido completar la acción. Inténtalo de nuevo.',
+    permiso:       'No tienes permiso para hacer esto. Vuelve a iniciar sesión.',
+    sesion:        'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+    faltaDato:     'La base de datos exige un dato que falta (por ejemplo, la categoría). No se ha guardado nada.',
+    noExiste:      'La cuenta o la categoría elegida ya no existe. Recarga la página e inténtalo de nuevo.',
+    reglas:        'Los datos no cumplen las reglas de la base de datos (importe mayor que 0, cuentas distintas…). No se ha guardado nada.',
+    tabla:         'Falta una tabla o vista en Supabase (movements, transfers, categories o account_ledger).',
+    carga:         'No se han podido cargar los movimientos.'
+  };
+
+  /* ---------- Lógica pura (se puede probar sin navegador) ---------- */
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function fold(s) { return String(s == null ? '' : s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function isInterestName(name) { return fold(name) === fold(INTEREST_CATEGORY); }
+
+  /* Tipo de un apunte de account_ledger. La dirección de una transferencia sale del signo del importe.
+     Devuelve { type, direction ('in'|'out'|null), interest, pending }. */
+  function classify(row, catName) {
+    var k = String(row.kind || '').toLowerCase(), amt = Number(row.signed_amount) || 0, type, direction = null;
+    if (/^transf/.test(k)) { type = 'transferencia'; direction = amt < 0 ? 'out' : 'in'; }
+    else if (k === 'gasto') type = 'gasto';
+    else if (k === 'ingreso' || k === 'interes') type = 'ingreso';
+    else type = amt < 0 ? 'gasto' : 'ingreso';
+    return {
+      type: type, direction: direction,
+      interest: type === 'ingreso' && (k === 'interes' || isInterestName(catName)),
+      pending: /pend/i.test(String(row.status || ''))
+    };
+  }
+
+  /* Efecto sobre el saldo de UNA cuenta. amount es siempre positivo (la tabla exige amount > 0).
+     En una transferencia cada cuenta recibe su pata: 'out' resta en el origen, 'in' suma en el destino. */
+  function signedAmount(type, amount, direction) {
+    var a = Math.abs(Number(amount));
+    if (type === 'ingreso') return a;
+    if (type === 'gasto') return -a;
+    if (type === 'transferencia') return direction === 'out' ? -a : a;
+    return null;
+  }
+
+  /* Valida el formulario. i: { type, amount, date, description, accountId, fromId, toId, categoryId }.
+     accountIds: ids de las cuentas activas. Devuelve { ok, errors, values }. */
+  function validate(i, accountIds) {
+    var A = global.Accounts, errors = {}, v = {}, ids = accountIds || [];
+    v.type = TYPES[i.type] ? i.type : null;
+    if (!v.type) errors.type = 'Elige el tipo de movimiento.';
+
+    var a = A.parseAmount(i.amount);
+    if (a.error === 'empty') errors.amount = 'Introduce el importe.';
+    else if (a.error === 'format') errors.amount = 'Introduce un importe válido, por ejemplo 64,20.';
+    else if (a.error === 'range') errors.amount = 'El importe es demasiado grande.';
+    else if (a.value <= 0) errors.amount = 'El importe debe ser mayor que 0. El tipo (ingreso o gasto) ya indica el sentido.';
+    else v.amount = a.value;
+
+    var d = A.parseDate(i.date);
+    if (d.error === 'future') errors.date = 'La fecha no puede ser futura.';
+    else if (d.error) errors.date = 'Introduce una fecha válida.';
+    else v.date = d.value;
+
+    var desc = String(i.description || '').trim();
+    if (!desc) errors.description = 'Introduce una descripción.';
+    else if (desc.length > DESC_MAX) errors.description = 'Máximo ' + DESC_MAX + ' caracteres.';
+    else v.description = desc;
+
+    if (v.type === 'transferencia') {
+      if (ids.indexOf(i.fromId) < 0) errors.fromId = 'Elige la cuenta de origen.';
+      if (ids.indexOf(i.toId) < 0) errors.toId = 'Elige la cuenta de destino.';
+      if (!errors.fromId && !errors.toId && i.fromId === i.toId) errors.toId = 'El origen y el destino deben ser cuentas distintas.';
+      v.fromId = i.fromId; v.toId = i.toId;
+    } else if (v.type) {
+      if (ids.indexOf(i.accountId) < 0) errors.accountId = 'Elige la cuenta.';
+      v.accountId = i.accountId;
+      v.categoryId = i.categoryId || null;   // opcional; INTEREST_OPTION se resuelve al guardar
+    }
+    return { ok: !Object.keys(errors).length, errors: errors, values: v };
+  }
+
+  /* Fila que se inserta y en qué tabla. categoryId ya debe ser un id real (o null). */
+  function buildInsert(v, userId) {
+    if (v.type === 'transferencia') {
+      return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description } };
+    }
+    return { table: 'movements', row: { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description } };
+  }
+
+  // Quita apuntes repetidos de verdad (misma cuenta, origen, tipo, importe y día).
+  function dedupe(rows) {
+    var seen = {};
+    return rows.filter(function (r) {
+      if (!r.source_id) return true;
+      var key = [r.account_id, r.source, r.source_id, r.kind, r.signed_amount, r.occurred_on].join('|');
+      if (seen[key]) return false;
+      seen[key] = true; return true;
+    });
+  }
+
+  /* Convierte los apuntes del libro (una pata por cuenta) en movimientos para mostrar: una fila por movimiento y UNA por transferencia.
+     cats: [{id,name}], accounts: [{id,name}]. */
+  function build(rows, cats, accounts) {
+    var cat = {}, acc = {}, items = [], transfers = {};
+    (cats || []).forEach(function (c) { cat[c.id] = c.name; });
+    (accounts || []).forEach(function (a) { acc[a.id] = a.name; });
+    dedupe(rows || []).forEach(function (r, n) {
+      var catName = r.category_id ? cat[r.category_id] || null : null, c = classify(r, catName), amount = Math.abs(Number(r.signed_amount) || 0);
+      if (c.type === 'transferencia') {
+        var key = r.source_id || ('x' + n), t = transfers[key];
+        if (!t) {
+          t = transfers[key] = { key: 'transfer:' + key, type: 'transferencia', direction: null, interest: false, pending: c.pending, date: r.occurred_on,
+            description: r.description || '', category: null, amount: round2(amount), fromName: null, toName: null, accountName: null };
+          items.push(t);
+        }
+        if (c.direction === 'out') t.fromName = acc[r.account_id] || 'Cuenta desconocida'; else t.toName = acc[r.account_id] || 'Cuenta desconocida';
+        return;
+      }
+      items.push({ key: 'movement:' + (r.source_id || ('x' + n)), type: c.type, direction: null, interest: c.interest, pending: c.pending, date: r.occurred_on,
+        description: r.description || '', category: catName, amount: round2(amount), signed: round2(signedAmount(c.type, amount)), accountName: acc[r.account_id] || 'Cuenta desconocida' });
+    });
+    return items.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i; });
+  }
+
+  function matches(item, filter) { return !filter || filter === 'all' || item.type === filter; }
+
+  // Opciones del selector de categoría para un tipo. Para ingresos siempre aparece «Intereses bancarios» (si aún no existe se crea al guardar).
+  function categoryOptions(cats, type) {
+    var list = (cats || []).filter(function (c) { return c.kind === type; });
+    if (type === 'ingreso' && !list.some(function (c) { return isInterestName(c.name); })) list = list.concat([{ id: INTEREST_OPTION, name: INTEREST_CATEGORY, kind: 'ingreso' }]);
+    return list.sort(function (a, b) { return fold(a.name) < fold(b.name) ? -1 : 1; });
+  }
+
+  // Rango del mes (AAAA-MM-DD) para un periodo { year, month (0-11) }
+  function monthRange(year, month) {
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    var last = new Date(year, month + 1, 0).getDate();
+    return { from: year + '-' + p(month + 1) + '-01', to: year + '-' + p(month + 1) + '-' + p(last) };
+  }
+
+  var pure = { TYPES: TYPES, ORDER: ORDER, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
+    validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
+  if (typeof module !== 'undefined' && module.exports) module.exports = pure;
+  if (!global.window && typeof document === 'undefined') { global.Movements = pure; return; }
+
+  /* ---------- Errores y acceso a datos ---------- */
+  function fail(err) {
+    var code = (err && err.code) || '', m = String((err && err.message) || err || ''), Supa = global.Supa, network = false, message;
+    try { network = !!(Supa && Supa.errorKind && Supa.errorKind(err) === 'conexion'); } catch (e) {}
+    if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
+    else if (network) message = MSG.red;
+    else if (code === '23502') message = MSG.faltaDato;
+    else if (code === '23503') message = MSG.noExiste;
+    else if (code === '23514') message = MSG.reglas;
+    else if (code === '42501' || /row-level security/i.test(m)) message = MSG.permiso;
+    else if (code === 'PGRST301' || /jwt/i.test(m)) message = MSG.sesion;
+    else if (code === 'PGRST205' || code === '42P01') message = MSG.tabla;
+    else message = MSG.generico;
+    return { ok: false, message: message, code: code, network: network, error: err };
+  }
+  function run(fn) { return Promise.resolve().then(fn).catch(fail); }
+  function db() {
+    if (!global.Supa || !global.Supa.client) { var e = new Error(MSG.sinConfigurar); e.code = 'SUPA_NO_CONFIG'; throw e; }
+    return global.Supa.client;
+  }
+  function pages(build) {
+    var rows = [];
+    function go(n) { return build().range(n * PAGE, n * PAGE + PAGE - 1).then(function (r) { if (r.error) throw r.error; rows = rows.concat(r.data || []); if ((r.data || []).length === PAGE && n + 1 < MAX_PAGES) return go(n + 1); }); }
+    return go(0).then(function () { return rows; });
+  }
+
+  /* Movimientos de un mes + cuentas y categorías para el formulario. { ok, items, accounts, categories } */
+  function load(year, month) {
+    return run(function () {
+      var c = db(), r = monthRange(year, month);
+      return Promise.all([
+        pages(function () {
+          return c.from('account_ledger').select('account_id,occurred_on,kind,signed_amount,status,category_id,source,source_id,description')
+            .gte('occurred_on', r.from).lte('occurred_on', r.to).order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
+        }),
+        c.from('categories').select('id,name,kind').order('name', { ascending: true }),
+        c.from('accounts').select('id,name,bank,is_archived').order('created_at', { ascending: true })
+      ]).then(function (res) {
+        if (res[1].error) throw res[1].error;
+        if (res[2].error) throw res[2].error;
+        var cats = res[1].data || [], accounts = (res[2].data || []).map(function (a) { return { id: a.id, name: a.name, bank: a.bank, isArchived: !!a.is_archived }; });
+        return { ok: true, items: build(res[0], cats, accounts), accounts: accounts, categories: cats };
+      });
+    });
+  }
+
+  // «Intereses bancarios» del usuario: la busca (sin distinguir mayúsculas ni tildes) y, solo si no existe, la crea como categoría de ingresos.
+  function ensureInterestCategory(userId) {
+    var c = db();
+    return c.from('categories').select('id,name').eq('kind', 'ingreso').then(function (r) {
+      if (r.error) throw r.error;
+      var found = (r.data || []).filter(function (x) { return isInterestName(x.name); })[0];
+      if (found) return found.id;
+      return c.from('categories').insert({ user_id: userId, name: INTEREST_CATEGORY, kind: 'ingreso' }).select('id').single().then(function (n) {
+        if (n.error) throw n.error;
+        return n.data.id;
+      });
+    });
+  }
+
+  /* Guarda un movimiento o una transferencia (values viene de validate). Es una sola fila, así que es atómico:
+     una transferencia es una fila de transfers, no dos movimientos sueltos. */
+  function create(values) {
+    return run(function () {
+      var Auth = global.Auth;
+      if (!Auth) { var e = new Error(MSG.sesion); e.code = 'PGRST301'; throw e; }
+      return Auth.getSession().then(function (s) {
+        if (!s.ok || !s.user) { var er = new Error(MSG.sesion); er.code = 'PGRST301'; throw er; }
+        var uid = s.user.id, v = Object.assign({}, values);
+        var cat = v.type !== 'transferencia' && v.categoryId === INTEREST_OPTION ? ensureInterestCategory(uid) : Promise.resolve(v.categoryId || null);
+        return cat.then(function (categoryId) {
+          v.categoryId = categoryId;
+          var ins = buildInsert(v, uid);
+          return db().from(ins.table).insert(ins.row).select('id').single().then(function (r) {
+            if (r.error) throw r.error;
+            return { ok: true, id: r.data.id, table: ins.table };
+          });
+        });
+      });
+    });
+  }
+
+  global.Movements = Object.assign({ messages: MSG, load: load, create: create }, pure);
+})(typeof window !== 'undefined' ? window : globalThis);

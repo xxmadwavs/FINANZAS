@@ -1,0 +1,185 @@
+/* Apartado «Movimientos» (F5.1): lista los movimientos del mes elegido identificando su tipo (Ingreso, Gasto, Transferencia)
+   y permite registrar uno nuevo desde «Nuevo movimiento».
+   · Ingreso en verde, Gasto en rojo, Transferencia en el acento neutro y sin signo: no es ingreso ni gasto.
+   · Intereses bancarios: son un Ingreso; se distinguen por su categoría (insignia dorada), no por un tipo propio.
+   · Reutiliza los componentes de F1 (.table--tx, .segmented, .badge, .modal…) y los estados de F2.5. Los datos van por window.Movements.
+   Avisa con el evento «movementschange» al guardar: la ficha de cuenta y la vista general de Cuentas ya lo escuchan. */
+(function () {
+  'use strict';
+  var root = document.getElementById('movimientos-root');
+  var M = window.Movements, UI = window.UI, btnNew = document.getElementById('new-tx');
+  if (!root || !M || !UI) return;
+
+  var NBSP = '\u00a0', SEC = 'movimientos';
+  var data = { items: [], accounts: [], categories: [] }, loaded = false, busy = false, seq = 0, form = { type: 'gasto' };
+
+  /* ---------- Utilidades de marcado ---------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(id, cls) { return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false"><use href="sprite.svg#' + id + '"/></svg>'; }
+  function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function fmt(n, sign) { var neg = n < 0 && Math.abs(n) >= 0.005, p = Math.abs(n).toFixed(2).split('.'); return (neg ? '−' : sign && n > 0 ? '+' : '') + group(p[0]) + ',' + p[1] + NBSP + '€'; }
+  function dateText(iso) { if (!iso) return 'Sin fecha'; var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function today() { return window.Accounts && Accounts.today ? Accounts.today() : new Date().toISOString().slice(0, 10); }
+
+  // Tipo → icono, insignia, color del importe y clase de la franja lateral (las de la ficha de cuenta, ya definidas en styles.css)
+  var META = {
+    ingreso:       { ico: 'i-income',   ic: 'icon--income', badge: 'badge badge--positive', tone: 'positive', row: 'fi-row--income' },
+    gasto:         { ico: 'i-expense',  ic: 'icon--expense', badge: 'badge badge--negative', tone: 'negative', row: 'fi-row--expense' },
+    transferencia: { ico: 'i-transfer', ic: 'icon--accent',  badge: 'badge badge--accent',   tone: 'neutral',  row: 'fi-row--transfer_in' }
+  };
+  var FILTERS = [['all', 'Todos']].concat(M.ORDER.map(function (t) { return [t, M.TYPES[t].plural]; }));
+
+  function filter() { var f = App.filters.get(SEC, 'tipo'); return M.TYPES[f] ? f : 'all'; }
+
+  /* ---------- Lista ---------- */
+  function rowHtml(x) {
+    var m = META[x.type], t = M.TYPES[x.type], ico = x.interest ? 'i-interest' : m.ico, ic = x.interest ? 'icon--income' : m.ic;
+    var title = x.description || (x.type === 'transferencia' ? 'Transferencia' : x.category || t.label);
+    var cuenta = x.type === 'transferencia' ? esc(x.fromName || '—') + ' → ' + esc(x.toName || '—') : esc(x.accountName);
+    var cat = x.interest ? '<span class="badge badge--warning">' + esc(x.category) + '</span>' : esc(x.category || '—');
+    var tone = x.pending ? 'pending' : m.tone;
+    var amount = x.type === 'transferencia' ? fmt(x.amount) : fmt(x.signed, true);
+    return '<tr class="fi-row ' + m.row + '"><td class="tx-col-date">' + esc(dateText(x.date)) + '</td>' +
+      '<td class="tx-col-desc"><span class="icon-box icon-box--sm tx-ico">' + icon(ico, 'icon--sm ' + ic) + '</span><span>' + esc(title) + '</span></td>' +
+      '<td class="tx-col-type"><span class="' + m.badge + '">' + t.label + '</span>' + (x.pending ? ' <span class="badge badge--pending">Pendiente</span>' : '') + '</td>' +
+      '<td class="tx-col-cat">' + cat + '</td>' +
+      '<td class="tx-col-acc">' + cuenta + '</td>' +
+      '<td class="num amount amount--sm amount--' + tone + '">' + amount + '</td></tr>';
+  }
+  function render() {
+    var f = filter(), list = data.items.filter(function (x) { return M.matches(x, f); });
+    var seg = '<div class="segmented" role="group" aria-label="Tipo de movimiento">' + FILTERS.map(function (o) {
+      return '<button type="button" data-mv-filter="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+    var body;
+    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>No hay movimientos en este periodo.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button></div></div>';
+    else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>No hay movimientos de este tipo en el periodo.</p></div>';
+    else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th></tr></thead><tbody>' +
+      list.map(rowHtml).join('') + '</tbody></table></div><p class="meta">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</p>';
+    root.innerHTML = '<div class="fi-hist">' + seg + body + '</div>';
+  }
+
+  /* ---------- Carga ---------- */
+  function load() {
+    var my = ++seq, p = App.period();
+    UI.show(SEC, 'loading', { label: 'Cargando movimientos…' });
+    return M.load(p.year, p.month).then(function (r) {
+      if (my !== seq) return;
+      if (!r.ok) { UI.show(SEC, 'error', { error: r.network ? 'conexion' : 'carga', text: r.network ? undefined : r.message, onAction: function (a) { if (a === 'retry') load(); } }); return; }
+      data = r; loaded = true; render(); UI.clear(SEC);
+    });
+  }
+
+  /* ---------- Formulario «Nuevo movimiento» ---------- */
+  function dialog() {
+    var d = document.createElement('dialog');
+    d.className = 'modal'; d.id = 'mv-new'; d.setAttribute('aria-labelledby', 'mv-new-t');
+    d.innerHTML = '<form id="mv-new-form" novalidate style="display:contents">' +
+      '<div class="modal__head"><h3 class="modal__title" id="mv-new-t">Nuevo movimiento</h3><button type="button" class="btn btn--icon btn--ghost btn--sm" data-close aria-label="Cerrar">' + icon('i-close') + '</button></div>' +
+      '<div class="modal__body"><div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento" id="mv-type">' +
+      M.ORDER.map(function (t) { return '<button type="button" data-mv-type="' + t + '" aria-pressed="false">' + M.TYPES[t].label + '</button>'; }).join('') + '</div>' +
+      '<p class="field__hint" id="mv-hint"></p>' +
+      '<div class="field field--required"><label class="label" for="mv-amount">Importe</label><div class="input-affix input-affix--amount"><input class="input input--amount" id="mv-amount" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="input-affix__suffix">€</span></div></div>' +
+      '<div class="field field--required"><label class="label" for="mv-desc">Descripción</label><input class="input" id="mv-desc" type="text" maxlength="200" autocomplete="off" placeholder="Ej.: supermercado"></div>' +
+      '<div class="field field--required"><label class="label" for="mv-date">Fecha</label><input class="input" id="mv-date" type="date"></div>' +
+      '<div id="mv-simple"><div class="field field--required"><label class="label" for="mv-acc">Cuenta</label><select class="select" id="mv-acc"></select></div>' +
+      '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div></div>' +
+      '<div id="mv-transfer" hidden><div class="field field--required"><label class="label" for="mv-from">Cuenta de origen</label><select class="select" id="mv-from"></select></div>' +
+      '<div class="field field--required"><label class="label" for="mv-to">Cuenta de destino</label><select class="select" id="mv-to"></select></div></div></div>' +
+      '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    return d;
+  }
+  var dlg = dialog();
+
+  function setError(input, msg) {
+    var id = input.id + '-e', old = $(id);
+    if (old) old.remove();
+    if (!msg) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); return; }
+    input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id);
+    var s = document.createElement('span'); s.className = 'field__error'; s.id = id; s.innerHTML = icon('i-error', 'icon--xs') + esc(msg);
+    input.closest('.field').appendChild(s);
+  }
+  function options(list, placeholder) {
+    return (placeholder ? '<option value="">' + esc(placeholder) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('');
+  }
+  var HINTS = {
+    ingreso: 'Aumenta el saldo de la cuenta. Los intereses bancarios se registran aquí, con la categoría «' + M.INTEREST_CATEGORY + '».',
+    gasto: 'Reduce el saldo de la cuenta.',
+    transferencia: 'Mueve dinero entre dos de tus cuentas. No cuenta como ingreso ni como gasto.'
+  };
+  function activeAccounts() { return data.accounts.filter(function (a) { return !a.isArchived; }); }
+
+  // Muestra solo lo que corresponde al tipo elegido
+  function setType(t) {
+    form.type = t;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mv-type]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.mvType === t)); });
+    var tr = t === 'transferencia';
+    $('mv-simple').hidden = tr; $('mv-transfer').hidden = !tr; $('mv-hint').textContent = HINTS[t];
+    if (!tr) {
+      var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
+      $('mv-cat').innerHTML = options(cats, 'Sin categoría');
+      $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
+      $('mv-cat-hint').textContent = t === 'ingreso' ? 'Elige «' + M.INTEREST_CATEGORY + '» para intereses del banco.' : '';
+    }
+    ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-from', 'mv-to'].forEach(function (id) { setError($(id), ''); });
+  }
+  function openNew() {
+    if (!loaded) { UI.toast.warning('Los movimientos aún se están cargando. Inténtalo de nuevo en un momento.'); return; }
+    var acc = activeAccounts();
+    if (!acc.length) { UI.toast.warning('Primero necesitas al menos una cuenta activa. Créala en Cuentas.'); return; }
+    $('mv-amount').value = ''; $('mv-desc').value = ''; $('mv-date').value = today(); $('mv-date').max = today();
+    ['mv-acc', 'mv-from', 'mv-to'].forEach(function (id) { $(id).innerHTML = options(acc); });
+    $('mv-to').value = acc.length > 1 ? acc[1].id : acc[0].id;
+    var f = filter(); setType(f === 'ingreso' || f === 'transferencia' ? f : 'gasto');
+    dlg.showModal(); $('mv-amount').focus();
+  }
+
+  var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', fromId: 'mv-from', toId: 'mv-to' };
+  $('mv-type').addEventListener('click', function (e) { var b = e.target.closest('[data-mv-type]'); if (b) setType(b.dataset.mvType); });
+  dlg.addEventListener('input', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
+  dlg.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
+  $('mv-new-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var v = M.validate({ type: form.type, amount: $('mv-amount').value, date: $('mv-date').value, description: $('mv-desc').value,
+      accountId: $('mv-acc').value, categoryId: $('mv-cat').value, fromId: $('mv-from').value, toId: $('mv-to').value }, activeAccounts().map(function (a) { return a.id; }));
+    var first = null;
+    Object.keys(FIELD).forEach(function (k) { var el = $(FIELD[k]); setError(el, v.errors[k] || ''); if (v.errors[k] && !first) first = el; });
+    if (!v.ok) { if (first) first.focus(); return; }
+    busy = true; $('mv-save').disabled = true; $('mv-save').textContent = 'Guardando…';
+    M.create(v.values).then(function (r) {
+      busy = false; $('mv-save').disabled = false; $('mv-save').textContent = 'Guardar';
+      if (!r.ok) { UI.toast.error(r.message); return; }
+      dlg.close();
+      UI.toast('success', v.values.type === 'transferencia' ? 'Transferencia registrada.' : v.values.type === 'ingreso' ? 'Ingreso registrado.' : 'Gasto registrado.');
+      document.dispatchEvent(new CustomEvent('movementschange'));
+    });
+  });
+
+  /* ---------- Eventos ---------- */
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-mv-filter],[data-mv-new]');
+    if (!t) return;
+    if (t.hasAttribute('data-mv-new')) { openNew(); return; }
+    App.filters.set(SEC, 'tipo', t.dataset.mvFilter === 'all' ? null : t.dataset.mvFilter);
+    render();
+  });
+  if (btnNew) btnNew.addEventListener('click', openNew);
+  document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC && !busy) load(); });
+  document.addEventListener('periodchange', function () { if (App.section() === SEC) load(); });
+  // Tras guardar (o si cambia algo desde otra sección) se vuelve a pedir todo: el formulario siempre usa cuentas y categorías al día
+  document.addEventListener('movementschange', function () {
+    if (App.section() === SEC) load();
+    else { var p = App.period(); M.load(p.year, p.month).then(function (res) { if (res.ok) { data = res; loaded = true; } }); }
+  });
+
+  // La página privada solo se muestra con sesión válida (guardia de F3.2): se cargan los datos cuando la hay
+  var go = window.Auth ? window.Auth.guard() : Promise.resolve({ ok: false });
+  go.then(function (r) {
+    if (!r.ok) return;
+    if (App.section() === SEC) load(); else M.load(App.period().year, App.period().month).then(function (res) { if (res.ok) { data = res; loaded = true; } });
+  });
+})();
