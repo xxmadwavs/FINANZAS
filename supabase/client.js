@@ -1,4 +1,4 @@
-/* Conexión con Supabase (F3.1; F3.2 activa la sesión persistente y la lectura de los enlaces de correo). Un único punto de acceso para todas las secciones: window.Supa.
+/* Conexión con Supabase (F3.1). Un único punto de acceso para todas las secciones: window.Supa.
    Solo usa la URL y la clave PÚBLICA de config.js. Rechaza claves secretas / service_role.
    No crea tablas ni contiene lógica financiera. */
 (function (global) {
@@ -52,7 +52,7 @@
   var client = null;
   if (!problem) {
     if (global.supabase && typeof global.supabase.createClient === 'function') {
-      client = global.supabase.createClient(url, key, { auth: { storageKey: 'finanzas.auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+      client = global.supabase.createClient(url, key, { auth: { storageKey: 'finanzas.auth', detectSessionInUrl: false } });
     } else {
       problem = 'red';   // la librería no se ha cargado
     }
