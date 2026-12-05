@@ -12,7 +12,7 @@
   if (!root || !A || !UI) return;
 
   var accounts = [], meta = { pending: false }, drafts = {}, busy = false, loaded = false;
-  var editing = null, rating = null, detailId = null, returnTo = null, showArchived = false, ackLow = false;
+  var editing = null, editLocked = true, rating = null, detailId = null, returnTo = null, showArchived = false, ackLow = false;
 
   /* ---------- Utilidades de marcado ---------- */
   function $(id) { return document.getElementById(id); }
@@ -110,6 +110,7 @@
   function render() {
     captureDrafts();
     var active = accounts.filter(function (a) { return !a.isArchived; }), archived = accounts.filter(function (a) { return a.isArchived; }), miss = A.missing(accounts), html = '<div class="layout">';
+    html += '<div class="form-actions" style="justify-content:flex-end"><button type="button" class="btn btn--primary" data-new>' + icon('i-plus') + '<span class="btn__label">Nueva cuenta</span></button></div>';
     if (meta.pending) html += '<div class="notice notice--warning" role="status">' + icon('i-warning') + '<span>Falta ejecutar en Supabase el SQL «F4.2-informacion-cuentas». Hasta entonces no se podrán guardar los datos nuevos de las cuentas ni sus tipos de interés.</span></div>';
     if (active.length && !window.AccountsOverviewUI) html += '<section aria-label="Mis cuentas"><div class="grid grid--3">' + active.map(cardHtml).join('') + '</div></section>';
     if (archived.length) {
@@ -196,7 +197,8 @@
 
   /* --- Ficha (solo lectura): todos los datos de la cuenta, condiciones e histórico de tipos --- */
   var dlgDetail = dialog('acc-detail', 'Ficha de la cuenta', '<div id="acc-detail-body" style="display:contents"></div>',
-    '<button type="button" class="btn btn--secondary" data-close>Cerrar</button><button type="button" class="btn btn--primary" id="acc-detail-edit">Editar cuenta</button>', true);
+    '<button type="button" class="btn btn--secondary" data-close>Cerrar</button><button type="button" class="btn btn--danger" id="acc-detail-del">Eliminar</button>' +
+    '<button type="button" class="btn btn--secondary" id="acc-detail-arch">Archivar cuenta</button><button type="button" class="btn btn--primary" id="acc-detail-edit">Editar cuenta</button>', true);
   dlgDetail.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); });
 
   function ratesTable(a) {
@@ -237,6 +239,7 @@
     var a = byId(id); if (!a) { dlgDetail.close(); return; }
     detailId = id;
     $('acc-detail-t').textContent = a.name;
+    $('acc-detail-arch').textContent = a.isArchived ? 'Reactivar cuenta' : 'Archivar cuenta';
     $('acc-detail-body').innerHTML = (window.Ficha ? '<div id="acc-ficha" style="display:contents"></div>' : '') + detailHtml(a);
     if (window.Ficha) window.Ficha.mount($('acc-ficha'), a, function () { return accounts; });   // F4.4: saldo, evolución, totales e historial de la cuenta
   }
@@ -247,7 +250,7 @@
   var dlgEdit = dialog('acc-edit', 'Editar cuenta',
     textField('acc-edit-n', 'Nombre', '') + textField('acc-edit-bank', 'Entidad bancaria', '') +
     selectField('acc-edit-k', 'Tipo de cuenta', KIND_OPTS, '') + fieldsHtml('acc-edit', '', '') +
-    selectField('acc-edit-s', 'Estado', STATUS_OPTS, 'Archivar una cuenta la oculta de la lista; no se borra ningún dato ni movimiento.') +
+    '<p class="notice notice--info" id="acc-edit-lock" hidden style="margin:0">' + icon('i-info') + '<span></span></p>' +
     '<p class="notice notice--warning" id="acc-edit-kindnote" hidden style="margin:0">' + icon('i-warning') + '<span>Esta cuenta tiene tipos de interés registrados. Se conservan, pero no se podrán registrar nuevos mientras la cuenta no sea remunerada.</span></p>' +
     '<div id="acc-edit-rem"><div class="grid" style="gap:var(--sp-4)"><span class="label">Remuneración</span>' +
     '<div class="field"><label class="label" for="acc-edit-is">Inicio de la remuneración</label><input class="input" id="acc-edit-is" type="date"></div>' +
@@ -270,11 +273,19 @@
     $('acc-edit-t').textContent = 'Editar ' + a.name;
     $('acc-edit-n').value = a.name; $('acc-edit-bank').value = a.bank; $('acc-edit-k').value = a.kind;
     $('acc-edit-b').value = A.toInput(a.openingBalance); $('acc-edit-d').value = a.openingDate || '';
-    $('acc-edit-s').value = a.isArchived ? 'archivada' : 'activa';
     $('acc-edit-is').value = a.interestStart || ''; $('acc-edit-ip').value = a.interestPayout || ''; $('acc-edit-c').value = a.conditions || '';
     EDIT_FIELDS.forEach(function (f) { setError($(f[1]), ''); });
     syncKind();
+    // Saldo inicial y fecha: solo editables si la cuenta no tiene movimientos (si no, cambiarían todos los saldos). Mientras se comprueba, bloqueados.
+    editLocked = true; $('acc-edit-b').disabled = $('acc-edit-d').disabled = true; $('acc-edit-lock').hidden = true;
     dlgEdit.showModal(); $('acc-edit-n').focus();
+    A.activity(id).then(function (r) {
+      if (!editing || editing.id !== id) return;
+      editLocked = !r.ok || r.movements > 0;
+      $('acc-edit-b').disabled = $('acc-edit-d').disabled = editLocked;
+      $('acc-edit-lock').hidden = !editLocked;
+      $('acc-edit-lock').lastChild.textContent = r.ok ? 'Esta cuenta ya tiene movimientos: el saldo inicial y su fecha no se pueden cambiar para no alterar los saldos. Si hay una diferencia, regístrala como un movimiento.' : 'No se ha podido comprobar si la cuenta tiene movimientos, así que el saldo inicial queda bloqueado. Cierra y vuelve a abrir la edición.';
+    });
   }
   $('acc-edit-k').addEventListener('change', syncKind);
   $('acc-edit-form').addEventListener('submit', function (e) {
@@ -282,9 +293,11 @@
     if (busy || !editing) return;
     var v = A.validateAccount({
       name: $('acc-edit-n').value, bank: $('acc-edit-bank').value, kind: $('acc-edit-k').value,
-      balance: $('acc-edit-b').value, date: $('acc-edit-d').value, status: $('acc-edit-s').value,
+      balance: $('acc-edit-b').value, date: $('acc-edit-d').value, status: editing.isArchived ? 'archivada' : 'activa',
       interestStart: $('acc-edit-is').value, interestPayout: $('acc-edit-ip').value, conditions: $('acc-edit-c').value
     }), first = null;
+    if (editLocked) { delete v.errors.balance; delete v.errors.date; v.values.balance = editing.openingBalance; v.values.date = editing.openingDate; v.ok = !Object.keys(v.errors).length; }
+    if (v.ok && A.isDuplicate(accounts, v.values.bank, v.values.name, editing.id)) { v.ok = false; v.errors.name = A.messages.duplicada; }
     EDIT_FIELDS.forEach(function (f) { var el = $(f[1]); setError(el, v.errors[f[0]] || ''); if (v.errors[f[0]] && !first) first = el; });
     if (!v.ok) { first.focus(); return; }
     busy = true; var save = $('acc-edit-save'); save.disabled = true; save.textContent = 'Guardando…';
@@ -353,12 +366,110 @@
   dlgEdit.addEventListener('close', backToDetail);
   dlgRate.addEventListener('close', backToDetail);
 
+  /* --- Nueva cuenta (F4.5) --- */
+  var dlgNew = dialog('acc-new', 'Nueva cuenta',
+    textField('acc-new-n', 'Nombre', '') + textField('acc-new-bank', 'Entidad bancaria', '') +
+    selectField('acc-new-k', 'Tipo de cuenta', KIND_OPTS, '') + fieldsHtml('acc-new', '', '') +
+    '<div id="acc-new-rem" hidden><div class="grid" style="gap:var(--sp-4)"><span class="label">Remuneración</span>' +
+    '<div class="field"><label class="label" for="acc-new-is">Inicio de la remuneración</label><input class="input" id="acc-new-is" type="date"></div>' +
+    selectField('acc-new-ip', 'Periodicidad de abono de intereses', PAYOUT_OPTS, '') +
+    '<div class="field"><label class="label" for="acc-new-c">Condiciones o notas</label><textarea class="input textarea" id="acc-new-c" maxlength="2000" rows="3"></textarea>' +
+    '<span class="field__hint">El TIN y la TAE se registran después, desde la ficha de la cuenta, con su fecha de vigencia.</span></div></div></div>',
+    '<button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="acc-new-save">Crear cuenta</button>', true);
+  var NEW_FIELDS = [['name', 'acc-new-n'], ['bank', 'acc-new-bank'], ['kind', 'acc-new-k'], ['balance', 'acc-new-b'], ['date', 'acc-new-d'], ['interestStart', 'acc-new-is'], ['interestPayout', 'acc-new-ip'], ['conditions', 'acc-new-c']];
+  function syncNew() { $('acc-new-rem').hidden = $('acc-new-k').value !== 'remunerada'; }
+  function openNew() {
+    ['acc-new-n', 'acc-new-bank', 'acc-new-b', 'acc-new-is', 'acc-new-c'].forEach(function (id) { $(id).value = ''; });
+    $('acc-new-k').value = 'principal'; $('acc-new-d').value = A.today(); $('acc-new-ip').value = '';
+    NEW_FIELDS.forEach(function (f) { setError($(f[1]), ''); });
+    syncNew(); dlgNew.showModal(); $('acc-new-n').focus();
+  }
+  $('acc-new-k').addEventListener('change', syncNew);
+  $('acc-new-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var v = A.validateAccount({ name: $('acc-new-n').value, bank: $('acc-new-bank').value, kind: $('acc-new-k').value, balance: $('acc-new-b').value, date: $('acc-new-d').value, status: 'activa',
+      interestStart: $('acc-new-is').value, interestPayout: $('acc-new-ip').value, conditions: $('acc-new-c').value }), first = null;
+    if (v.ok && A.isDuplicate(accounts, v.values.bank, v.values.name)) { v.ok = false; v.errors.name = A.messages.duplicada; }
+    NEW_FIELDS.forEach(function (f) { var el = $(f[1]); setError(el, v.errors[f[0]] || ''); if (v.errors[f[0]] && !first) first = el; });
+    if (!v.ok) { first.focus(); return; }
+    busy = true; var save = $('acc-new-save'); save.disabled = true; save.textContent = 'Creando…';
+    A.createFull(v.values).then(function (r) {
+      busy = false; save.disabled = false; save.textContent = 'Crear cuenta';
+      if (!r.ok) { if (r.duplicate) setError($('acc-new-n'), r.message); else UI.toast.error(r.message); return; }
+      dlgNew.close(); UI.toast('success', 'Cuenta creada.');
+      return refresh();
+    });
+  });
+
+  /* --- Confirmaciones: archivar, reactivar y eliminar --- */
+  var dlgConfirm = dialog('acc-confirm', '', '<div id="acc-confirm-body" style="display:contents"></div>',
+    '<button type="button" class="btn btn--secondary" data-close id="acc-confirm-cancel">Cancelar</button><button type="button" class="btn btn--primary" id="acc-confirm-ok">Aceptar</button>');
+  var confirmCtx = null;
+  dlgConfirm.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); });
+  // o: { title, body, label, danger, info, back (id de la ficha a la que volver), reopen, success, run }
+  function ask(o) {
+    confirmCtx = o;
+    $('acc-confirm-t').textContent = o.title; $('acc-confirm-body').innerHTML = o.body;
+    var ok = $('acc-confirm-ok'); ok.hidden = !!o.info; ok.disabled = false; ok.textContent = o.label || 'Aceptar'; ok.className = 'btn ' + (o.danger ? 'btn--danger-solid' : 'btn--primary');
+    $('acc-confirm-cancel').textContent = o.info ? 'Entendido' : 'Cancelar';
+    if (dlgDetail.open) dlgDetail.close();
+    dlgConfirm.showModal();
+  }
+  dlgConfirm.addEventListener('close', function () { var o = confirmCtx; confirmCtx = null; if (o && !o.done && o.back && byId(o.back)) openDetail(o.back); });
+  $('acc-confirm-ok').addEventListener('click', function () {
+    var o = confirmCtx, b = this; if (!o || busy || !o.run) return;
+    busy = true; b.disabled = true; b.textContent = 'Procesando…';
+    o.run().then(function (r) {
+      busy = false;
+      if (!r.ok) { b.disabled = false; b.textContent = o.label; UI.toast.error(r.message); if (r.pending || r.movements) { o.done = false; dlgConfirm.close(); } return; }
+      o.done = true; dlgConfirm.close(); UI.toast('success', o.success);
+      return refresh().then(function () { if (o.reopen) openDetail(o.reopen); });
+    });
+  });
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  function startArchive(id) {
+    var a = byId(id); if (!a || busy) return;
+    if (a.isArchived) {
+      return ask({ title: 'Reactivar cuenta', label: 'Reactivar cuenta', back: id, reopen: id, success: 'Cuenta reactivada.',
+        body: '<p>«' + esc(a.name) + '» volverá a aparecer entre las cuentas activas y se podrá usar en nuevas operaciones.</p>', run: function () { return A.archive(id, false); } });
+    }
+    busy = true;
+    A.activity(id).then(function (r) {
+      busy = false;
+      if (!r.ok) { UI.toast.error(r.message); return; }
+      if (r.pending) return ask({ title: 'No se puede archivar', info: true, back: id,
+        body: '<p>«' + esc(a.name) + '» tiene ' + plural(r.pending, 'operación pendiente', 'operaciones pendientes') + '. Archivarla ahora podría dejar los saldos inconsistentes.</p><p class="meta">Confirma o cancela esas operaciones y vuelve a intentarlo. No se ha cambiado nada.</p>' });
+      ask({ title: 'Archivar cuenta', label: 'Archivar cuenta', back: id, success: 'Cuenta archivada. Sus movimientos se conservan.',
+        body: '<p>«' + esc(a.name) + '» dejará de aparecer entre las cuentas activas y no se podrá usar en nuevas operaciones.</p>' +
+          '<p class="meta">Sus ' + plural(r.movements, 'movimiento', 'movimientos') + ' y su histórico se conservan. Podrás consultarla en «Mostrar archivadas» y reactivarla cuando quieras.</p>' +
+          (Math.abs(a.balance) >= 0.005 ? '<p class="notice notice--warning" style="margin:0">' + icon('i-warning') + '<span>Su saldo actual (' + esc(moneyText(a.balance)) + ') dejará de contar en el patrimonio total.</span></p>' : ''),
+        run: function () { return A.archive(id, true); } });
+    });
+  }
+  function startDelete(id) {
+    var a = byId(id); if (!a || busy) return;
+    busy = true;
+    A.activity(id).then(function (r) {
+      busy = false;
+      if (!r.ok) { UI.toast.error(r.message); return; }
+      if (r.movements) return ask({ title: 'No se puede eliminar', info: true, back: id,
+        body: '<p>«' + esc(a.name) + '» tiene ' + plural(r.movements, 'movimiento histórico', 'movimientos históricos') + ' y no se puede eliminar.</p><p class="meta">Para conservar el historial, archívala: dejará de usarse en nuevas operaciones y sus movimientos seguirán disponibles.</p>' });
+      ask({ title: 'Eliminar cuenta', label: 'Eliminar cuenta', danger: true, back: id, success: 'Cuenta eliminada.',
+        body: '<p>«' + esc(a.name) + '» no tiene movimientos. Se eliminará definitivamente, junto con sus datos y tipos de interés.</p><p class="meta">Esta acción no se puede deshacer.</p>', run: function () { return A.remove(id); } });
+    });
+  }
+  $('acc-detail-arch').addEventListener('click', function () { if (detailId) startArchive(detailId); });
+  $('acc-detail-del').addEventListener('click', function () { if (detailId) startDelete(detailId); });
+
   /* ---------- Eventos ---------- */
   $('acc-detail-edit').addEventListener('click', function () { if (detailId) openEdit(detailId, 'detail'); });
   root.addEventListener('submit', function (e) { if (e.target.id === 'setup-form') { e.preventDefault(); submitSetup(e.target); } });
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-edit], [data-detail], [data-toggle-archived]');
+    var t = e.target.closest('[data-new], [data-edit], [data-detail], [data-toggle-archived]');
     if (!t) return;
+    if (t.hasAttribute('data-new')) { openNew(); return; }
     if (t.hasAttribute('data-toggle-archived')) { showArchived = !showArchived; render(); return; }
     if (t.dataset.edit) openEdit(t.dataset.edit, null); else openDetail(t.dataset.detail);
   });

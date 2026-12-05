@@ -31,7 +31,11 @@
     permiso:       'No tienes permiso para hacer esto. Vuelve a iniciar sesión.',
     permisoTasa:   'No se ha podido registrar el tipo. Comprueba que la cuenta sea remunerada y que tu sesión siga activa.',
     sesion:        'Tu sesión ha caducado. Vuelve a iniciar sesión.',
-    noEncontrada:  'No se ha encontrado la cuenta.'
+    noEncontrada:  'No se ha encontrado la cuenta.',
+    pendientes:    'No se puede archivar la cuenta mientras tenga operaciones pendientes. Confírmalas o cancélalas primero.',
+    conMovimientos:'La cuenta tiene movimientos históricos y no se puede eliminar. Archívala para conservar su historial.',
+    asociados:     'La cuenta tiene datos asociados y no se puede eliminar. Archívala en su lugar.',
+    saldoBloqueado:'La cuenta ya tiene movimientos: su saldo inicial y su fecha no se pueden cambiar.'
   };
 
   /* ---------- Utilidades ---------- */
@@ -156,6 +160,9 @@
                    code === 'PGRST205' || code === '42P01';
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
     else if (network) message = MSG.red;
+    else if (/ACCOUNT_PENDING/.test(m)) message = MSG.pendientes;                 // triggers de F4.5-gestion-cuentas.sql
+    else if (/ACCOUNT_OPENING_LOCKED/.test(m)) message = MSG.saldoBloqueado;
+    else if (/ACCOUNT_HAS_MOVEMENTS/.test(m)) message = MSG.conMovimientos;
     else if (code === '23505') message = MSG.duplicada;
     else if (migrationF42) message = MSG.migracionF42;
     else if (migration || code === 'PGRST204' || code === '42703') { migration = true; message = MSG.migracion; }
@@ -253,10 +260,69 @@
     }, 'rate');
   }
 
+  /* ---------- Gestión de cuentas (F4.5) ---------- */
+  // ¿Ya hay otra cuenta con ese banco y nombre (sin distinguir mayúsculas, incluidas las archivadas)?
+  function isDuplicate(list, bank, name, exceptId) {
+    var b = norm(bank), n = norm(name);
+    return (list || []).some(function (a) { return a.id !== exceptId && norm(a.bank) === b && norm(a.name) === n; });
+  }
+
+  // Alta de una cuenta nueva (values viene de validateAccount). Los tipos TIN/TAE se registran después, desde la ficha.
+  function createFull(v) {
+    return run(function () {
+      var row = { bank: v.bank, name: v.name, kind: v.kind, opening_balance: v.balance, opening_date: v.date };
+      if (v.kind === 'remunerada') { row.interest_start = v.interestStart; row.interest_payout = v.interestPayout; row.conditions = v.conditions; }
+      return db().from(TABLE).insert(row).select('id').single()
+        .then(function (r) { return r.error ? fail(r.error) : { ok: true, id: r.data.id }; });
+    });
+  }
+
+  // Cuántos movimientos tiene la cuenta y cuántos están pendientes (account_ledger, con RLS). Si no se puede comprobar, devuelve error: nunca se asume «ninguno».
+  function activity(id) {
+    return run(function () {
+      var c = db(), q = function () { return c.from('account_ledger').select('account_id', { count: 'exact', head: true }).eq('account_id', id); };
+      return Promise.all([q(), q().ilike('status', '%pend%')]).then(function (r) {
+        if (r[0].error) return fail(r[0].error);
+        if (r[1].error) return fail(r[1].error);
+        return { ok: true, movements: r[0].count || 0, pending: r[1].count || 0 };
+      });
+    });
+  }
+
+  // Archivar / reactivar. Solo cambia is_archived: no toca movimientos ni saldos. Antes de archivar se comprueban las operaciones pendientes.
+  function archive(id, flag) {
+    return run(function () {
+      var check = flag ? activity(id) : Promise.resolve({ ok: true, pending: 0 });
+      return check.then(function (a) {
+        if (!a.ok) return a;
+        if (a.pending > 0) return { ok: false, pending: a.pending, message: MSG.pendientes };
+        return db().from(TABLE).update({ is_archived: !!flag }).eq('id', id).select('id').then(function (r) {
+          if (r.error) return fail(r.error);
+          return (r.data || []).length ? { ok: true } : { ok: false, message: MSG.noEncontrada };
+        });
+      });
+    });
+  }
+
+  // Eliminar solo una cuenta sin ningún movimiento. Con movimientos históricos se rechaza (hay que archivarla).
+  function remove(id) {
+    return run(function () {
+      return activity(id).then(function (a) {
+        if (!a.ok) return a;
+        if (a.movements > 0) return { ok: false, movements: a.movements, message: MSG.conMovimientos };
+        return db().from(TABLE).delete().eq('id', id).select('id').then(function (r) {
+          if (r.error) return r.error.code === '23503' ? { ok: false, message: MSG.asociados } : fail(r.error);
+          return (r.data || []).length ? { ok: true } : { ok: false, message: MSG.noEncontrada };
+        });
+      });
+    });
+  }
+
   global.Accounts = {
     initial: INITIAL, kinds: KIND_LABEL, payouts: PAYOUT_LABEL, rateStateLabels: RATE_STATE, messages: MSG,
     today: today, parseAmount: parseAmount, parseDate: parseDate, validate: validate, toInput: toInput, rateToInput: rateToInput,
     validateAccount: validateAccount, parseRate: parseRate, validateRate: validateRate, rateStates: rateStates,
-    list: list, missing: missing, create: create, update: update, save: save, addRate: addRate
+    list: list, missing: missing, create: create, update: update, save: save, addRate: addRate,
+    isDuplicate: isDuplicate, createFull: createFull, activity: activity, archive: archive, remove: remove
   };
 })(window);
