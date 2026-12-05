@@ -1171,3 +1171,28 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
   .ov-controls .segmented button { flex: 1; min-width: 0; padding-inline: var(--sp-2); }
   .ov-tip { min-width: 150px; }
 }
+
+/* ---------- Ficha individual de cuenta (F4.4) ---------- */
+#acc-detail { width: min(960px, calc(100vw - 2 * var(--sp-4))); }
+.fi-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.fi-head__main { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.fi-head__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fi-name { margin: 0; font-size: var(--text-card-title); font-weight: var(--fw-medium); line-height: var(--lh-heading); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.fi-head__bal { display: flex; flex-direction: column; gap: var(--sp-1); align-items: flex-end; }
+.fi-head__rate { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.fi-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-3); }
+.fi-stat { padding: var(--sp-4); }
+.fi-hist { display: flex; flex-direction: column; gap: var(--sp-4); }
+.fi-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.fi-filters .field { flex: 1 1 150px; min-width: 0; }
+.fi-row td:first-child { box-shadow: inset 3px 0 0 var(--fi-c, transparent); }
+.fi-row--income { --fi-c: var(--color-income); } .fi-row--expense { --fi-c: var(--color-expense); }
+.fi-row--transfer_in, .fi-row--transfer_out { --fi-c: var(--color-accent); } .fi-row--interest { --fi-c: var(--color-warning); }
+.fi-row .tx-col-desc span:last-child { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .fi-head__bal { align-items: flex-start; }
+  .fi-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fi-stat .amount--md { font-size: var(--text-body); }
+  .fi-filters .btn { flex: 1 1 100%; }
+  .segmented { overflow-x: auto; max-width: 100%; }
+}
