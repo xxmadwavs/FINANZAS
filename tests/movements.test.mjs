@@ -93,7 +93,8 @@ test('validate: reglas del formulario', () => {
   const v = i => M.validate({ ...base, ...i }, ['S', 'R']);
   assert.ok(v({}).ok);
   assert.ok(v({ amount: '0' }).errors.amount); assert.ok(v({ amount: '-5' }).errors.amount); assert.ok(v({ amount: 'abc' }).errors.amount); assert.ok(v({ amount: '' }).errors.amount);
-  assert.ok(v({ date: '2999-01-01' }).errors.date); assert.ok(v({ date: '' }).errors.date);
+  assert.ok(v({ date: '2099-01-01', type: 'ingreso' }).errors.date, 'el ingreso no admite fecha futura'); assert.ok(v({ date: '2099-01-01', type: 'transferencia', fromId: 'S', toId: 'R' }).errors.date);
+  assert.ok(v({ date: '2099-01-01' }).ok, 'el gasto sí: es un gasto previsto'); assert.ok(v({ date: '' }).errors.date); assert.ok(v({ date: '2026-13-45' }).errors.date);
   assert.ok(v({ description: '  ' }).errors.description);
   assert.ok(v({ accountId: 'Z' }).errors.accountId);
   assert.ok(v({ type: 'interes' }).errors.type, 'interes no es un tipo del formulario');
@@ -253,4 +254,16 @@ test('gasto: el mismo token no duplica el gasto y el saldo baja solo en la cuent
   near(bal.S, -64.2); assert.equal(bal.R, undefined);
   const items = WM.build(ledger(f.db), [{ id: 'c-ali', name: 'Alimentación' }], [{ id: 'S', name: 'Santander' }]);
   assert.equal(items[0].type, 'gasto'); near(items[0].signed, -64.2);
+});
+
+
+/* ---- F5.4: gastos previstos (fecha futura) ---- */
+test('plannedTotal: suma solo gastos con fecha posterior a hoy; ingresos, transferencias y gastos de hoy o pasados no cuentan', () => {
+  const it = (type, date, amount) => ({ type, date, amount });
+  const r = M.plannedTotal([it('gasto', '2026-12-10', 100.10), it('gasto', '2026-12-31', 20.2), it('gasto', '2026-12-05', 50), it('gasto', '2026-12-01', 9),
+    it('ingreso', '2026-12-20', 999), it('transferencia', '2026-12-20', 300)], '2026-12-05');
+  assert.equal(r.count, 2); near(r.total, 120.3);
+  same(M.plannedTotal([], '2026-12-05'), { count: 0, total: 0 });
+  assert.equal(M.isPlanned(it('gasto', '2026-12-06', 1), '2026-12-05'), true);
+  assert.equal(M.isPlanned(it('gasto', '2026-12-05', 1), '2026-12-05'), false, 'hoy no es futuro');
 });
