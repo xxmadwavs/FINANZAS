@@ -1151,3 +1151,23 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .state-form { display: flex; flex-direction: column; gap: var(--sp-5); }
 .empty .btn .icon { color: inherit; }   /* el icono de un botón dentro de un estado conserva el color del botón */
 .state-form > div:first-child { display: grid; gap: var(--sp-2); }
+
+/* ===== VISTA GENERAL DE CUENTAS (F4.3) =====
+   Solo tokens y componentes de F1 (.card, .chart, .progress, .segmented). Aquí únicamente lo que la gráfica interactiva necesita. */
+#cuentas-overview .grid--3 > .item-card { align-content: start; }
+#cuentas-overview .item-card__title > .meta { display: flex; align-items: center; height: 22px; }   /* misma altura con o sin insignia: los saldos quedan alineados */
+#ov-dist > .card, #ov-evo > .card { height: 100%; }   /* distribución y evolución comparten altura en escritorio */
+.ov-controls { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: space-between; align-items: center; }
+.ov-plot { position: relative; touch-action: pan-y; }
+.ov-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-border-hover); pointer-events: none; }
+.ov-tip { position: absolute; top: 0; z-index: 2; min-width: 170px; pointer-events: none; box-shadow: 0 4px 16px rgb(0 0 0 / 0.45); }
+.ov-tip .chart-legend__item { justify-content: space-between; gap: var(--sp-3); }
+.ov-guide[hidden], .ov-tip[hidden] { display: none; }
+.chart__dot { fill: none; stroke: var(--s, var(--chart-line)); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart .notice .btn { margin-left: var(--sp-2); }
+@media (max-width: 600px) {
+  .ov-controls { flex-direction: column; align-items: stretch; }
+  .ov-controls .segmented { display: flex; }
+  .ov-controls .segmented button { flex: 1; min-width: 0; padding-inline: var(--sp-2); }
+  .ov-tip { min-width: 150px; }
+}
