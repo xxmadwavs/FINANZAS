@@ -1200,3 +1200,19 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
   .fi-filters .btn { flex: 1 1 100%; }
   .segmented { overflow-x: auto; max-width: 100%; }
 }
+
+/* Transferencias (F5.5): «Envía» → «Recibe». Tono neutro a propósito: no es un gasto (rojo) ni un ingreso (verde). */
+.tf-flow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: var(--sp-2); }
+.tf-flow:empty { display: none; }
+.tf-leg { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-md, 8px); background: var(--color-surface-secondary); }
+.tf-leg__name { font-weight: 600; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.tf-flow__arrow { display: flex; align-items: center; justify-content: center; }
+.tf-route { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+#tf-new .modal__body > * { flex-shrink: 0; }
+@media (max-width: 520px) {
+  .tf-flow { grid-template-columns: 1fr; }
+  .tf-flow__arrow { transform: rotate(90deg); }
+}
+
+/* Editar (F5.5b): barra del detalle en la ficha (volver + editar) */
+.fi-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
