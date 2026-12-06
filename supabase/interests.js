@@ -21,8 +21,12 @@
     cuenta:        'La cuenta elegida no es una cuenta remunerada activa. Recarga la página e inténtalo de nuevo.',
     reglas:        'Los importes o las fechas no cumplen las reglas de la base de datos. No se ha guardado nada.',
     migracion:     'Falta una actualización de la base de datos. Ejecuta el SQL «F6.1-intereses-abonados» en Supabase. No se ha guardado nada.',
-    carga:         'No se han podido cargar los intereses registrados.'
+    carga:         'No se han podido cargar los intereses registrados.',
+    migracion4:    'Falta una actualización de la base de datos. Ejecuta el SQL «F6.4-intereses-automaticos» en Supabase. No se ha guardado nada.',
+    noExiste:      'Ese abono ya no existe. Recarga la página.',
+    noEliminado:   'No se ha podido eliminar el abono. No se ha cambiado nada.'
   };
+  var ORIGIN_PAID = 'abonado_banco', ORIGIN_CALC = 'calculado';
 
   /* ---------- Lógica pura (se puede probar sin navegador) ---------- */
   function cents(n) { return Math.round(Number(n) * 100); }
@@ -96,10 +100,19 @@
 
   // Parámetros de la función register_interest_payment (values viene de validate)
   function buildParams(v, accountName) {
-    return { p_account_id: v.accountId, p_paid_on: v.paidOn, p_period_start: v.periodStart, p_period_end: v.periodEnd,
+    var p = { p_account_id: v.accountId, p_paid_on: v.paidOn, p_period_start: v.periodStart, p_period_end: v.periodEnd,
+      p_received: v.received, p_gross: v.gross, p_withholding: v.withholding, p_net: v.net,
+      p_description: describe(accountName, v), p_notes: v.notes || null };
+    if (v.origin) p.p_origin = v.origin;   // sin origen: la base de datos usa 'abonado_banco'
+    return p;
+  }
+  // Parámetros de update_interest_payment (F6.4): corrige ingreso y detalle a la vez; el abono pasa a ser dato real
+  function buildUpdateParams(id, v, accountName) {
+    return { p_id: id, p_paid_on: v.paidOn, p_period_start: v.periodStart, p_period_end: v.periodEnd,
       p_received: v.received, p_gross: v.gross, p_withholding: v.withholding, p_net: v.net,
       p_description: describe(accountName, v), p_notes: v.notes || null };
   }
+  function isCalculated(p) { return !!p && p.origin === ORIGIN_CALC; }
 
   // Fila de interest_payments → objeto de la aplicación
   function fromRow(r) {
@@ -115,7 +128,7 @@
   }
 
   var pure = { MSG: MSG, NOTES_MAX: NOTES_MAX, eligible: eligible, validate: validate, netMatches: netMatches, suggestNet: suggestNet, describe: describe,
-    buildParams: buildParams, fromRow: fromRow, totals: totals, round2: round2 };
+    buildParams: buildParams, buildUpdateParams: buildUpdateParams, isCalculated: isCalculated, ORIGIN_PAID: ORIGIN_PAID, ORIGIN_CALC: ORIGIN_CALC, fromRow: fromRow, totals: totals, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Interests = pure; return; }
 
@@ -126,6 +139,7 @@
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
     else if (network) message = MSG.red;
     else if (/INTEREST_ACCOUNT_INVALID/.test(m)) message = MSG.cuenta;
+    else if (/INTEREST_NOT_FOUND/.test(m)) message = MSG.noExiste;
     else if (/INTEREST_NO_SESSION/.test(m) || code === '28000' || code === 'PGRST301' || /jwt/i.test(m)) message = MSG.sesion;
     else if (code === 'PGRST202' || code === '42883' || code === 'PGRST205' || code === '42P01') message = MSG.migracion;   // función o tabla inexistentes
     else if (code === '23514') message = MSG.reglas;
@@ -160,6 +174,34 @@
     return p;
   }
 
+  /* Corrige un abono (values viene de validate). Una sola llamada: ingreso + detalle en la misma transacción. El abono queda como dato real. */
+  function update(id, values, accountName) {
+    return Promise.resolve().then(function () {
+      return db().rpc('update_interest_payment', buildUpdateParams(id, values, accountName));
+    }).then(function (r) {
+      if (r.error) { var f = fail(r.error); if (f.migration) { f.message = MSG.migracion4; } return f; }
+      return { ok: true };
+    }).catch(fail);
+  }
+
+  /* Elimina un abono = elimina su ingreso (el detalle fiscal se borra con él). Si el abono era calculado, se anota el mes para que la web
+     no lo vuelva a generar (interest_auto_skips). */
+  function remove(payment) {
+    return Promise.resolve().then(function () {
+      if (!payment || !payment.movementId) return { ok: false, message: MSG.noEliminado };
+      if (!global.Movements) return { ok: false, message: MSG.noEliminado };
+      return global.Movements.remove('ingreso', payment.movementId).then(function (r) {
+        if (!r.ok) return { ok: false, message: r.message || MSG.noEliminado };
+        if (!isCalculated(payment)) return { ok: true };
+        var month = String(payment.periodEnd).slice(0, 7) + '-01';
+        return db().from('interest_auto_skips').insert({ account_id: payment.accountId, month_start: month }).then(function (x) {
+          // Si anotar el mes falla, el abono ya está eliminado; lo único que puede pasar es que se vuelva a generar. No se trata como error.
+          return { ok: true, skipSaved: !x.error };
+        });
+      });
+    }).catch(fail);
+  }
+
   /* Abonos registrados de una cuenta (RLS: solo los del usuario), del más reciente al más antiguo. { ok, data, missing } */
   function list(accountId) {
     return Promise.resolve().then(function () {
@@ -172,5 +214,5 @@
     }).catch(function (e) { var f = fail(e); return { ok: false, message: f.network ? MSG.red : MSG.carga, missing: false, network: f.network }; });
   }
 
-  global.Interests = Object.assign({ create: create, list: list }, pure);
+  global.Interests = Object.assign({ create: create, list: list, update: update, remove: remove }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);

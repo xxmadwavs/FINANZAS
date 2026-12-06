@@ -218,10 +218,11 @@
     ];
   }
 
-  /* Total de intereses realmente abonados (interest_payments) cuyo periodo cae dentro de [start, end]. Es un dato aparte de la estimación. */
+  /* Total de intereses realmente abonados (interest_payments, origin = 'abonado_banco') cuyo periodo cae dentro de [start, end]. Es un dato aparte de la estimación. */
   function paidInRange(payments, start, end) {
     var t = { count: 0, gross: 0, withholding: 0, net: 0, partial: 0 };
     (payments || []).forEach(function (p) {
+      if (p.origin === 'calculado') return;   // F6.4: un abono calculado por la propia web no es un dato real del banco
       if (p.periodEnd < start || p.periodStart > end) return;
       if (p.periodStart < start || p.periodEnd > end) { t.partial++; return; }   // abono que solo toca el periodo en parte: no se suma
       t.count++; t.gross += cents(p.gross); t.withholding += cents(p.withholding); t.net += cents(p.net);

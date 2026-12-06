@@ -153,7 +153,11 @@
 
     var t0 = Math.min.apply(null, list.map(function (s) { return s.points[0].t; })), t1 = h.today;
     var plot = plotHtml(list, t0, t1, fallback), withYear = (t1 - t0) > 300 * O.DAY, xs = '', n;
-    for (n = 0; n < 5; n++) xs += '<span>' + (t1 > t0 ? dateAxis(t0 + (t1 - t0) * n / 4, withYear) : (n === 0 ? dateAxis(t0, withYear) : '')) + '</span>';
+    var prevLbl = null;   // con un periodo corto (1-2 días) varias marcas caen en el mismo día: solo se escribe la primera
+    for (n = 0; n < 5; n++) {
+      var lbl = t1 > t0 ? dateAxis(t0 + (t1 - t0) * n / 4, withYear) : (n === 0 ? dateAxis(t0, withYear) : '');
+      xs += '<span>' + (lbl === prevLbl ? '' : lbl) + '</span>'; if (lbl) prevLbl = lbl;
+    }
 
     var cur = list.map(function (s) { return s.name + ' ' + moneyText(s.points[s.points.length - 1].v); }).join(', ');
     var label = 'Evolución de ' + (mode === 'total' ? 'el patrimonio total' : 'los saldos por cuenta') + ' desde ' + dateLong(t0) + '. Saldo actual: ' + cur + '.';
