@@ -15,17 +15,17 @@ const sessionOk = { getSession: () => Promise.resolve({ ok: true, user: { id: 'u
 function fakeSupa(db, { error = null, rls = false } = {}) {
   const calls = [];
   const client = { from(table) { return {
-    delete() { calls.push({ op: 'delete', table }); const q = { id: null, eq(c, v) { q.id = v; return q; }, select() { return q; },
+    delete() { calls.push({ op: 'delete', table }); const q = { id: null, owner: null, eq(c, v) { if (c === 'id') q.id = v; else if (c === 'user_id') q.owner = v; return q; }, select() { return q; },
       then(res, rej) {
         if (error) return Promise.resolve({ data: null, error }).then(res, rej);
-        const i = rls ? -1 : db[table].findIndex(x => x.id === q.id);
+        const i = rls ? -1 : db[table].findIndex(x => x.id === q.id && (!q.owner || x.user_id === q.owner));
         if (i >= 0) db[table].splice(i, 1);
         return Promise.resolve({ data: i >= 0 ? [{ id: q.id }] : [], error: null }).then(res, rej);
       } }; return q; }
   }; } };
   return { client, calls };
 }
-const seed = () => ({ movements: [{ id: 'm1' }, { id: 'm2' }], transfers: [{ id: 't1' }] });
+const seed = () => ({ movements: [{ id: 'm1', user_id: 'u1' }, { id: 'm2', user_id: 'u1' }], transfers: [{ id: 't1', user_id: 'u1' }] });
 const wire = (f, auth = sessionOk) => boot({ Supa: { client: f.client, errorKind: () => null }, Auth: auth }).Movements;
 
 test('remove: borra un gasto o ingreso de movements y una transferencia de transfers (una sola fila)', async () => {

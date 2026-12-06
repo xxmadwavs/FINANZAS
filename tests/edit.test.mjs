@@ -28,8 +28,8 @@ function fakeSupa({ notesColumn = true, db } = {}) {
         const row = db[table].find(r => r.id === q.id), out = row && Object.fromEntries(cols.split(',').filter(c => c in row || c === 'notes' && notesColumn).map(c => [c, row[c] ?? null]));
         return Promise.resolve({ data: out ? [out] : [], error: null }).then(res, rej); } }; return q; },
     insert(row) { calls.push({ op: 'insert', table, row }); const r = { id: table[0] + (db[table].length + 1), ...row }; db[table].push(r); return { select: () => ({ single: () => Promise.resolve({ data: { id: r.id }, error: null }) }) }; },
-    update(row) { calls.push({ op: 'update', table, row }); const q = { id: null, eq(c, v) { q.id = v; return q; }, select() { return q; },
-      then(res, rej) { const r = db[table].find(x => x.id === q.id); if (r) Object.assign(r, row); return Promise.resolve({ data: r ? [{ id: r.id }] : [], error: null }).then(res, rej); } }; return q; }
+    update(row) { calls.push({ op: 'update', table, row }); const q = { id: null, owner: null, eq(c, v) { if (c === 'id') q.id = v; else if (c === 'user_id') q.owner = v; return q; }, select() { return q; },
+      then(res, rej) { const r = db[table].find(x => x.id === q.id && (!q.owner || x.user_id === q.owner)); if (r) Object.assign(r, row); return Promise.resolve({ data: r ? [{ id: r.id }] : [], error: null }).then(res, rej); } }; return q; }
   }; } };
   return { client, calls, db };
 }
