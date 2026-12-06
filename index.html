@@ -145,12 +145,12 @@
         <div id="intereses-root"></div>
       </div>
       <div class="content" id="sec-ahorros" data-section="ahorros" hidden>
-        <div class="layout">
-          <section class="card slot slot--tall col-12" aria-label="Contenido de Ahorros">
-            <span class="label">Ahorros</span>
-            <span class="meta">Espacio reservado para el contenido de esta sección</span>
-          </section>
-        </div>
+        <!-- F7.2: pestañas Resumen / Objetivos; las pinta supabase/objetivos-ui.js -->
+        <div id="ahorros-tabs"></div>
+        <!-- F7.1: resumen de ahorros; lo rellena supabase/ahorros-ui.js -->
+        <div id="ahorros-root"></div>
+        <!-- F7.2: objetivos de ahorro; lo rellena supabase/objetivos-ui.js -->
+        <div id="objetivos-root" hidden></div>
       </div>
       <div class="content" id="sec-presupuestos" data-section="presupuestos" hidden>
         <div class="layout">
@@ -444,6 +444,10 @@
 <script src="supabase/remuneracion-ui.js"></script>
 <script src="supabase/overview.js"></script>
 <script src="supabase/overview-ui.js"></script>
+<script src="supabase/savings.js"></script>
+<script src="supabase/ahorros-ui.js"></script>
+<script src="supabase/goals.js"></script>
+<script src="supabase/objetivos-ui.js"></script>
 <script src="supabase/ficha.js"></script>
 <script src="supabase/cuentas-ui.js"></script>
 <script src="supabase/transfers-ui.js"></script>

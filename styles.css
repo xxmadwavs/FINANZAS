@@ -1265,3 +1265,32 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 @media (max-width: 860px) { #intereses-root .layout > .col-8, #intereses-root .layout > .col-4 { grid-column: span 12; } }
 .ih-table th, .ih-table td { padding-left: var(--sp-4); padding-right: var(--sp-4); }
 .ih-table th:first-child, .ih-table td:first-child { padding-left: var(--sp-6); } .ih-table th:last-child, .ih-table td:last-child { padding-right: var(--sp-6); }
+
+/* F6.5 · Resumen de remuneración (encima del histórico, sección «Intereses»). Reutiliza .card, .chart, .table e ih-*. */
+.rm-title { margin: 0; }
+.rm-block h4 { margin: 0; font-size: var(--text-secondary); font-weight: var(--fw-medium); color: var(--color-text-primary); }
+.rm-block--est { border-style: dashed; }                                   /* lo estimado nunca parece un saldo ni un cobro */
+.chart__bar.rm-est { fill-opacity: 0.18; stroke: var(--s); stroke-width: 1.5; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.chart__bar.rm-future { fill-opacity: 0.08; }
+.chart-legend__item.rm-key-est::before { background: transparent; border: 1.5px dashed var(--s); }
+.rm-details { display: flex; flex-direction: column; gap: var(--sp-2); }
+.rm-details > summary { cursor: pointer; font-size: var(--text-secondary); color: var(--color-text-secondary); }
+.rm-details[open] > summary { margin-bottom: var(--sp-2); }
+.rm-details > .notice + .notice { margin-top: var(--sp-2) !important; }
+
+/* F7.1 · Resumen de ahorros. Reutiliza .card, .chart, .table, .progress e ih-*. */
+.sv-pos { --s: var(--chart-income); } .sv-neg { --s: var(--chart-expense); }
+.sv-key-in { --s: var(--chart-income); } .sv-key-out { --s: var(--chart-expense); }
+.chart__bar.sv-pos, .chart__bar.sv-neg { fill: var(--s); }
+.sv-zero { stroke: var(--chart-axis); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sv-share { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); min-width: 110px; }
+.sv-share .progress { flex: 1; max-width: 160px; }
+.sv-share span { min-width: 4.5em; text-align: right; }
+.sv-h4 { margin: 0; font-size: var(--text-secondary); font-weight: var(--fw-medium); color: var(--color-text-primary); }
+@media (max-width: 600px) { .sv-share { min-width: 0; } .sv-share .progress { display: none; } }
+
+/* F7.4 · Seguimiento de objetivos */
+.gl-reached { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--color-income); }
+.gl-card.gl-alcanzado { border-color: var(--color-success); }
+.gl-card.gl-finalizado, .gl-card.gl-pausado { opacity: 0.85; }
+#goal-detail .ih-table th, #goal-detail .ih-table td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
