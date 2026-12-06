@@ -235,7 +235,8 @@
       '<button type="button" class="btn btn--secondary btn--sm" data-rate="' + esc(a.id) + '">' + icon('i-plus') + '<span class="btn__label">' + (a.rates.length ? 'Actualizar tipos' : 'Registrar tipos') + '</span></button></div>' +
       ratesTable(a) +
       '<p class="meta">El histórico no se modifica: cada cambio se añade con su fecha de vigencia y los intereses ya registrados no cambian.</p></div>' +
-      (window.InterestsUI ? '<div id="acc-interests"></div>' : '');   // F6.1: intereses abonados y su detalle fiscal
+      (window.InterestsUI ? '<div id="acc-interests"></div>' : '') +   // F6.1: intereses abonados y su detalle fiscal
+      (window.EstimateUI ? '<div id="acc-estimate"></div>' : '');   // F6.2: estimación de intereses (no son movimientos)
     return h;
   }
 
@@ -247,6 +248,7 @@
     $('acc-detail-body').innerHTML = (window.Ficha ? '<div id="acc-ficha" style="display:contents"></div>' : '') + detailHtml(a);
     if (window.Ficha) window.Ficha.mount($('acc-ficha'), a, function () { return accounts; });   // F4.4: saldo, evolución, totales e historial de la cuenta
     if (window.InterestsUI && $('acc-interests')) window.InterestsUI.mount($('acc-interests'), a);   // F6.1
+    if (window.EstimateUI && $('acc-estimate')) window.EstimateUI.mount($('acc-estimate'), a);   // F6.2
   }
   function openDetail(id) { if (!byId(id)) return; fillDetail(id); if (!dlgDetail.open) dlgDetail.showModal(); }
 
