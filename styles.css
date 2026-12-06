@@ -1227,3 +1227,41 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 
 /* Editar (F5.5b): barra del detalle en la ficha (volver + editar) */
 .fi-detail-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+
+
+/* ---------- Histórico de intereses (F6.3) ----------
+   Bruto, retención y neto se distinguen por color, por texto y por signo (la retención lleva «−»). Solo tokens existentes. */
+:root {
+  --int-gross:       var(--color-text-primary);   /* lo generado antes de retenciones */
+  --int-withholding: var(--color-expense);        /* lo que se queda la Hacienda */
+  --int-net:         var(--color-income);         /* lo que entra en la cuenta */
+}
+.ih-gross { --s: var(--int-gross); } .ih-wh { --s: var(--int-withholding); } .ih-net { --s: var(--int-net); }
+.amount.ih-gross, td.ih-gross { color: var(--int-gross); }
+.amount.ih-wh,    td.ih-wh    { color: var(--int-withholding); }
+.amount.ih-net,   td.ih-net   { color: var(--int-net); }
+.ih-card.ih-gross, .ih-card.ih-wh, .ih-card.ih-net { box-shadow: inset 3px 0 0 var(--s); }
+.ih-key { display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-2); border-radius: 2px; background: var(--s, var(--color-text-muted)); vertical-align: baseline; }
+.ih-th::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-2); border-radius: 2px; background: var(--s); }
+.ih-table tfoot td { border-top: var(--bw) solid var(--color-border); font-weight: var(--fw-medium); color: var(--color-text-primary); }
+.ih-table tbody tr:last-child td { border-bottom: var(--bw) solid var(--color-border-subtle); }
+.ih-table .ih-current td { background: var(--color-selected-bg); }
+.ih-table .ih-current td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
+.ih-table .ih-nil { color: var(--color-text-muted); text-align: left; }
+.ih-swatch, .ih-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--s, var(--color-text-muted)); }
+.ih-swatch { margin-right: var(--sp-2); }
+.ih-dot { margin-left: auto; }
+.ih-selected { border-color: var(--color-accent-border); }
+.chart__bar.ih-dim { opacity: 0.5; }
+.ih-table th { white-space: nowrap; }
+.chart__bar.c1, .chart__bar.c2, .chart__bar.c3, .chart__bar.c4, .chart__bar.c5 { fill: var(--s); }
+.ih-x span { text-align: center; }
+.ih-x span:first-child, .ih-x span:last-child { text-align: center; }
+.ih-x small { display: block; font-size: inherit; color: var(--color-text-muted); }
+.ih-verdict { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4); background: var(--color-surface-secondary); border: var(--bw) solid var(--color-border); border-radius: var(--radius-md); }
+.ih-verdict__name { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-card-title); font-weight: var(--fw-medium); color: var(--color-text-primary); }
+.ih-issues { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--text-secondary); color: var(--color-text-secondary); }
+.ih-plot { margin-top: var(--sp-2); }
+@media (max-width: 860px) { #intereses-root .layout > .col-8, #intereses-root .layout > .col-4 { grid-column: span 12; } }
+.ih-table th, .ih-table td { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+.ih-table th:first-child, .ih-table td:first-child { padding-left: var(--sp-6); } .ih-table th:last-child, .ih-table td:last-child { padding-right: var(--sp-6); }

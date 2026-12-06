@@ -26,6 +26,7 @@
       <a class="nav__item" href="#inicio" data-nav="inicio"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
       <a class="nav__item" href="#movimientos" data-nav="movimientos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
       <a class="nav__item" href="#cuentas" data-nav="cuentas"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-accounts"/></svg>Cuentas</a>
+      <a class="nav__item" href="#intereses" data-nav="intereses"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-interest"/></svg>Intereses</a>
       <a class="nav__item" href="#ahorros" data-nav="ahorros"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-savings"/></svg>Ahorros</a>
       <a class="nav__item" href="#presupuestos" data-nav="presupuestos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg>Presupuestos</a>
       <a class="nav__item" href="#informes" data-nav="informes"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg>Informes</a>
@@ -137,6 +138,10 @@
         <!-- F4.1: lo rellena supabase/cuentas-ui.js -->
         <div id="cuentas-root"></div>
       </div>
+      <div class="content" id="sec-intereses" data-section="intereses" hidden>
+        <!-- F6.3: histórico de intereses cobrados; lo rellena supabase/historial-intereses-ui.js -->
+        <div id="intereses-root"></div>
+      </div>
       <div class="content" id="sec-ahorros" data-section="ahorros" hidden>
         <div class="layout">
           <section class="card slot slot--tall col-12" aria-label="Contenido de Ahorros">
@@ -212,6 +217,7 @@
     </div>
     <nav class="modal__body" aria-label="Más secciones">
       <div class="nav">
+        <a class="nav__item" href="#intereses" data-nav="intereses"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-interest"/></svg>Intereses</a>
         <a class="nav__item" href="#presupuestos" data-nav="presupuestos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-budget"/></svg>Presupuestos</a>
         <a class="nav__item" href="#informes" data-nav="informes"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-reports"/></svg>Informes</a>
         <a class="nav__item" href="#categorias" data-nav="categorias"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-categories"/></svg>Categorías</a>
@@ -328,6 +334,7 @@
     inicio:       { title: 'Inicio',       period: true },
     movimientos:  { title: 'Movimientos',  period: true },
     cuentas:      { title: 'Cuentas',      period: true },
+    intereses:    { title: 'Intereses',    period: true },
     ahorros:      { title: 'Ahorros',      period: true },
     presupuestos: { title: 'Presupuestos', period: true },
     informes:     { title: 'Informes',     period: true },
@@ -404,7 +411,7 @@
 
   // Hoja «Más»: abre/cierra, se cierra al elegir una sección, con Escape (nativo) o tocando fuera, y si la ventana pasa a escritorio
   var sheet = $('more-sheet'), moreBtn = $('more-toggle');
-  var SECONDARY = ['presupuestos', 'informes', 'categorias', 'ajustes'];
+  var SECONDARY = ['intereses', 'presupuestos', 'informes', 'categorias', 'ajustes'];
   moreBtn.addEventListener('click', function () { if (!sheet.open) sheet.showModal(); });
   $('more-close').addEventListener('click', function () { sheet.close(); });
   sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('a[data-nav]')) sheet.close(); });
@@ -426,7 +433,10 @@
 <script src="supabase/movements.js"></script>
 <script src="supabase/interests.js"></script>
 <script src="supabase/intereses-ui.js"></script>
+<script src="supabase/interest-history.js"></script>
+<script src="supabase/historial-intereses-ui.js"></script>
 <script src="supabase/interest-estimate.js"></script>
+<script src="supabase/interest-auto.js"></script>
 <script src="supabase/estimacion-ui.js"></script>
 <script src="supabase/overview.js"></script>
 <script src="supabase/overview-ui.js"></script>
