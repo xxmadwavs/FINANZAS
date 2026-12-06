@@ -1295,3 +1295,13 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .gl-card.gl-finalizado, .gl-card.gl-pausado { opacity: 0.85; }
 #goal-detail .ih-table th, #goal-detail .ih-table td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
 .gl-actions { display: inline-flex; gap: var(--sp-1); }
+
+/* F8.1 · Categorías: color de cada categoría (tonos de la paleta) e icono */
+.cat-gold { --s: var(--palette-gold); } .cat-rose { --s: var(--palette-rose); } .cat-cream { --s: var(--palette-white); }
+.cat-green { --s: var(--palette-green); } .cat-red { --s: var(--palette-red); } .cat-gray { --s: var(--palette-gray-300); }
+.cat-chip { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--color-text-primary); }
+.cat-chip .icon { color: var(--s); }
+.cat-box { color: var(--s); border-color: color-mix(in srgb, var(--s) 45%, transparent); }
+.cat-card { box-shadow: inset 3px 0 0 var(--s); }
+.cat-prev { display: block; margin-top: var(--sp-2); min-height: 1em; }
+.cat-prev:empty { display: none; }
