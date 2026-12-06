@@ -80,7 +80,7 @@
     var cuenta = x.type === 'transferencia'
       ? '<span class="tf-route"><span><span class="visually-hidden">Envía: </span>' + esc(x.fromName || '—') + '</span><span aria-hidden="true">→</span><span><span class="visually-hidden">Recibe: </span>' + esc(x.toName || '—') + '</span></span>'
       : esc(x.accountName);
-    var cat = x.interest ? '<span class="badge badge--warning">' + esc(x.category) + '</span>' : esc(x.category || '—');
+    var cat = x.interest ? '<span class="badge badge--warning">' + esc(x.category) + '</span>' : x.category ? catChip(x.categoryId, x.category) : '—';
     var tone = x.pending ? 'pending' : m.tone;
     var amount = x.type === 'transferencia' ? fmt(x.amount) : fmt(x.signed, true);
     return '<tr class="fi-row ' + m.row + '"><td class="tx-col-date">' + esc(dateText(x.date)) + '</td>' +
@@ -212,7 +212,7 @@
       '<div class="field field--required"><label class="label" for="mv-desc">Descripción</label><input class="input" id="mv-desc" type="text" maxlength="200" autocomplete="off" placeholder="Ej.: supermercado"></div>' +
       '<div class="field field--required"><label class="label" for="mv-date">Fecha</label><input class="input" id="mv-date" type="date"></div>' +
       '<div id="mv-simple"><div class="field field--required"><label class="label" for="mv-acc" id="mv-acc-label">Cuenta</label><select class="select" id="mv-acc"></select></div>' +
-      '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span class="field__hint" id="mv-cat-hint"></span></div>' +
+      '<div class="field"><label class="label" for="mv-cat">Categoría</label><select class="select" id="mv-cat"></select><span id="mv-cat-prev" class="cat-prev" aria-live="polite"></span><span class="field__hint" id="mv-cat-hint"></span></div>' +
       '<div id="mv-notes-field" hidden><div class="field"><label class="label" for="mv-notes">Notas</label><textarea class="input textarea" id="mv-notes" rows="3" maxlength="1000" placeholder="Opcional"></textarea></div></div></div>' +
       '</div>' +
       '<div class="modal__foot"><button type="button" class="btn btn--danger" id="mv-delete" hidden style="margin-right:auto">' + icon('i-delete') + '<span class="btn__label">Eliminar</span></button><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="mv-save">Guardar</button></div></form>';
@@ -229,6 +229,17 @@
     input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id);
     var s = document.createElement('span'); s.className = 'field__error'; s.id = id; s.innerHTML = icon('i-error', 'icon--xs') + esc(msg);
     input.closest('.field').appendChild(s);
+  }
+  // F8.1 · Categoría con su icono y color
+  function catById(id) { return data.categories.filter(function (c) { return c.id === id; })[0] || null; }
+  function catChip(id, name) {
+    var c = catById(id), stl = window.Categories ? Categories.styleOf(c || { kind: 'gasto' }) : { icon: 'cat-tag', color: 'gray' };
+    return '<span class="cat-chip cat-' + stl.color + '">' + icon(stl.icon, 'icon--sm') + '<span>' + esc(name) + '</span></span>';
+  }
+  function catPreview() {
+    var host = $('mv-cat-prev'); if (!host) return;
+    var c = catById($('mv-cat').value);
+    host.innerHTML = c ? catChip(c.id, c.name) + (window.Categories && !Categories.fits(c, form.type) ? ' <span class="badge badge--warning">Del otro grupo</span>' : '') : '';
   }
   function options(list, placeholder) {
     return (placeholder ? '<option value="">' + esc(placeholder) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('');
@@ -258,6 +269,7 @@
     var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
     $('mv-cat').innerHTML = options(cats, 'Sin categoría');
     $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
+    catPreview();
     $('mv-cat-hint').textContent = t === 'ingreso' ? 'Para intereses de una cuenta remunerada usa «Registrar intereses»: un ingreso suelto con «' + M.INTEREST_CATEGORY + '» no entra en el histórico de intereses.' : '';
     ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes'].forEach(function (id) { setError($(id), ''); });
   }
@@ -290,7 +302,12 @@
       setType(row.type); setMode(true);
       $('mv-acc').value = row.accountId;
       $('mv-amount').value = Accounts.toInput(row.amount); $('mv-desc').value = row.description; $('mv-date').value = row.date; $('mv-notes').value = row.notes || '';
-      if (row.categoryId && Array.prototype.some.call($('mv-cat').options, function (o) { return o.value === row.categoryId; })) $('mv-cat').value = row.categoryId;
+      if (row.categoryId && !Array.prototype.some.call($('mv-cat').options, function (o) { return o.value === row.categoryId; })) {
+        var old = catById(row.categoryId);   // movimiento antiguo con categoría del otro grupo: se conserva tal cual mientras no la cambies
+        if (old) $('mv-cat').insertAdjacentHTML('beforeend', '<option value="' + esc(old.id) + '">' + esc(old.name) + ' (del otro grupo)</option>');
+      }
+      if (row.categoryId) $('mv-cat').value = row.categoryId;
+      catPreview();
       dlg.showModal(); $('mv-amount').focus();
     });
   }
@@ -305,7 +322,7 @@
   var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes' };
   $('mv-type').addEventListener('click', function (e) { var b = e.target.closest('[data-mv-type]'); if (b) setType(b.dataset.mvType); });
   dlg.addEventListener('input', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
-  dlg.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); });
+  dlg.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) setError(e.target, ''); if (e.target.id === 'mv-cat') catPreview(); });
   $('mv-new-form').addEventListener('submit', function (e) {
     e.preventDefault();
     if (busy) return;

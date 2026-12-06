@@ -44,6 +44,8 @@
     carga:         'No se han podido cargar los movimientos.',
     noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.',
     intereses:     'Este ingreso es un abono de intereses. El importe, la cuenta, la fecha, el estado y la categoría se corrigen desde la ficha de la cuenta (Intereses abonados → Editar), para que el abono y el ingreso no se separen. No se ha guardado nada.',
+    categoriaTipo: 'Esa categoría es del otro grupo: un ingreso solo puede llevar una categoría de ingresos y un gasto, una de gastos. No se ha guardado nada.',
+    categoriaNo:   'La categoría elegida ya no existe. Recarga la página e inténtalo de nuevo. No se ha guardado nada.',
     noEliminado:   'No se ha podido eliminar: el movimiento ya no existe o la base de datos no permite borrarlo (falta la política DELETE en Supabase). No se ha borrado nada.'
   };
 
@@ -174,7 +176,7 @@
         return;
       }
       items.push({ key: 'movement:' + (r.source_id || ('x' + n)), id: r.source_id || null, accountId: r.account_id, type: c.type, direction: null, interest: c.interest, pending: c.pending, date: r.occurred_on,
-        description: r.description || '', category: catName, amount: round2(amount), signed: round2(signedAmount(c.type, amount)), accountName: acc[r.account_id] || 'Cuenta desconocida' });
+        description: r.description || '', category: catName, categoryId: r.category_id || null, amount: round2(amount), signed: round2(signedAmount(c.type, amount)), accountName: acc[r.account_id] || 'Cuenta desconocida' });
     });
     return items.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i; });
   }
@@ -305,6 +307,8 @@
     try { network = !!(Supa && Supa.errorKind && Supa.errorKind(err) === 'conexion'); } catch (e) {}
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
     else if (/INTEREST_LINKED_MOVEMENT/.test(m)) message = MSG.intereses;
+    else if (/CATEGORY_KIND_MISMATCH/.test(m)) message = MSG.categoriaTipo;
+    else if (/CATEGORY_NOT_FOUND/.test(m)) message = MSG.categoriaNo;
     else if (network) message = MSG.red;
     else if ((code === 'PGRST204' || code === '42703') && /notes/i.test(m)) message = MSG.notas;
     else if (code === '23502') message = /description/i.test(m) ? MSG.descripcion : MSG.faltaDato;
@@ -343,8 +347,8 @@
      el libro, limitado a esas cuentas. Devuelve además `filters`: los filtros que de verdad se han aplicado (sin cuentas ni categorías que ya no existen). */
   function loadFiltered(f) {
     var c = db();
-    return Promise.all([
-      c.from('categories').select('id,name,kind').order('name', { ascending: true }),
+    return ensureCategories().then(function () { return Promise.all([
+      c.from('categories').select('*').order('name', { ascending: true }),
       c.from('accounts').select('id,name,bank,is_archived').order('created_at', { ascending: true })
     ]).then(function (res) {
       if (res[0].error) throw res[0].error;
@@ -357,8 +361,10 @@
       }).then(function (rows) {
         return clean.accountId ? otherLegs(c, rows, ids).then(function (more) { return rows.concat(more); }) : rows;
       }).then(function (rows) { return { ok: true, items: build(rows, cats, accounts), accounts: accounts, categories: cats, filters: clean }; });
-    });
+    }); });
   }
+  // F8.1 · Categorías iniciales del usuario (solo las que falten). Si falla o falta el SQL, se sigue con las que haya.
+  function ensureCategories() { return global.Categories && global.Categories.ensure ? global.Categories.ensure() : Promise.resolve(); }
 
   /* Movimientos de un mes (o, con opts.all, de TODO el historial del usuario) + cuentas y categorías para el formulario.
      Siempre del más reciente al más antiguo. { ok, items, accounts, categories }
@@ -367,20 +373,20 @@
     return run(function () {
       if (opts && opts.filters) return loadFiltered(opts.filters);
       var c = db(), all = !!(opts && opts.all), r = all ? null : monthRange(year, month);
-      return Promise.all([
+      return ensureCategories().then(function () { return Promise.all([
         pages(function () {
           var q = c.from('account_ledger').select(LEDGER_COLS);
           if (r) q = q.gte('occurred_on', r.from).lte('occurred_on', r.to);
           return q.order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
         }),
-        c.from('categories').select('id,name,kind').order('name', { ascending: true }),
+        c.from('categories').select('*').order('name', { ascending: true }),
         c.from('accounts').select('id,name,bank,is_archived').order('created_at', { ascending: true })
       ]).then(function (res) {
         if (res[1].error) throw res[1].error;
         if (res[2].error) throw res[2].error;
         var cats = res[1].data || [], accounts = (res[2].data || []).map(function (a) { return { id: a.id, name: a.name, bank: a.bank, isArchived: !!a.is_archived }; });
         return { ok: true, items: build(res[0], cats, accounts), accounts: accounts, categories: cats };
-      });
+      }); });
     });
   }
 

@@ -39,7 +39,8 @@
     migracion5:    'Falta una actualización de la base de datos. Ejecuta el SQL «F7.5-operaciones-objetivos» en Supabase. No se ha guardado nada.',
     sobreasignado: 'Esa cuenta no tiene tanto dinero sin asignar: lo reservado en objetivos no puede superar su saldo. No se ha guardado nada.',
     cuentaObjetivo:'Elige una de las cuentas relacionadas con el objetivo. No se ha guardado nada.',
-    borrar:        'No se ha podido eliminar la operación. No se ha cambiado nada.'
+    borrar:        'No se ha podido eliminar la operación. No se ha cambiado nada.',
+    reabrir:       'No se puede reabrir: alguna de sus cuentas quedaría con más dinero reservado que su saldo. Retira dinero de otro objetivo de esa cuenta y vuelve a intentarlo. No se ha cambiado nada.'
   };
 
   /* ---------- Lógica pura ---------- */
@@ -295,7 +296,7 @@
   function setStatus(goalId, status) {
     if (!STATUS[status]) return Promise.resolve({ ok: false, message: MSG.estado });
     return Promise.resolve().then(function () { return db().from('savings_goals').update({ status: status }).eq('id', goalId).select('id'); })
-      .then(function (r) { if (r.error) { var f = fail(r.error, MSG.estado); if (/permission/i.test(String(r.error.message))) f.message = MSG.migracion4; return f; } return (r.data || []).length ? { ok: true } : { ok: false, message: MSG.noExiste }; })
+      .then(function (r) { if (r.error) { var f = fail(r.error, MSG.estado); if (/permission/i.test(String(r.error.message))) f.message = MSG.migracion4; else if (/GOAL_ACCOUNT_OVERASSIGNED/.test(String(r.error.message))) f.message = MSG.reabrir; return f; } return (r.data || []).length ? { ok: true } : { ok: false, message: MSG.noExiste }; })
       .catch(function (e) { return fail(e, MSG.estado); });
   }
 
