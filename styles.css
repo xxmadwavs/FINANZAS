@@ -1194,6 +1194,12 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .fi-hist { display: flex; flex-direction: column; gap: var(--sp-4); }
 .fi-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
 .fi-filters .field { flex: 1 1 150px; min-width: 0; }
+.fi-filters[hidden] { display: none; }   /* [hidden] no debe perder frente a display:flex */
+.fi-filters .mv-search { flex: 2 1 240px; }
+/* Filtros del historial de movimientos (F5.6): etiquetas de los filtros activos y listado atenuado mientras se consulta */
+.mv-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.mv-tag .icon { display: inline-block; }   /* .chip oculta su icono salvo si está pulsado: aquí es la «x» de quitar */
+.mv-busy { opacity: var(--opacity-disabled); pointer-events: none; transition: opacity var(--dur) var(--ease); }
 .fi-row td:first-child { box-shadow: inset 3px 0 0 var(--fi-c, transparent); }
 .fi-row--income { --fi-c: var(--color-income); } .fi-row--expense { --fi-c: var(--color-expense); }
 .fi-row--transfer_in, .fi-row--transfer_out { --fi-c: var(--color-accent); } .fi-row--interest { --fi-c: var(--color-warning); }

@@ -397,6 +397,7 @@
     go: function (id) { if (SECTIONS[id]) location.hash = '#' + id; },
     section: function () { return current; },
     period: function () { return { year: state.year, month: state.month }; },
+    setPeriod: setPeriod,   // cambia el periodo global (mes y año) igual que el selector de la cabecera; emite «periodchange»
     filters: Filters,
     ui: window.UI   // estados generales (states.js): ui.show / ui.clear / ui.toast
   };
