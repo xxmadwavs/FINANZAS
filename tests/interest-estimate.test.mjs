@@ -76,7 +76,7 @@ test('las condiciones cambian a mitad de periodo: tope 1.000 hasta el 15 y sin t
   assert.equal(r.gross, 2.05);
 });
 
-test('TAE: 2.000 × ((1,03)^(30/365) − 1) = 4,8649 → 4,86 (y no 4,93, que sería usar el TAE como TIN)', () => {
+test('TAE: 2.000 × 30 × ((1,03)^(1/365) − 1) = 4,8592 → 4,86 (y no 4,93, que sería usar el TAE como TIN)', () => {
   const r = E.estimate(base({ openingBalance: 2000, rates: [{ tin: null, tae: 3, validFrom: '2026-01-01', createdAt: 'a' }] }));
   assert.equal(r.segments[0].rateType, 'TAE'); assert.equal(r.gross, 4.86); assert.notEqual(r.gross, 4.93);
   deq([r.withholding, r.net], [0.92, 3.94]);   // 4,86 × 19 % = 0,9234 → 0,92
