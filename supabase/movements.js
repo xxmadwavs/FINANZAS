@@ -43,6 +43,7 @@
     notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
     carga:         'No se han podido cargar los movimientos.',
     noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.',
+    intereses:     'Este ingreso es un abono de intereses. El importe, la cuenta, la fecha, el estado y la categoría se corrigen desde la ficha de la cuenta (Intereses abonados → Editar), para que el abono y el ingreso no se separen. No se ha guardado nada.',
     noEliminado:   'No se ha podido eliminar: el movimiento ya no existe o la base de datos no permite borrarlo (falta la política DELETE en Supabase). No se ha borrado nada.'
   };
 
@@ -303,6 +304,7 @@
     var code = (err && err.code) || '', m = String((err && err.message) || err || ''), Supa = global.Supa, network = false, message;
     try { network = !!(Supa && Supa.errorKind && Supa.errorKind(err) === 'conexion'); } catch (e) {}
     if (code === 'SUPA_NO_CONFIG') message = MSG.sinConfigurar;
+    else if (/INTEREST_LINKED_MOVEMENT/.test(m)) message = MSG.intereses;
     else if (network) message = MSG.red;
     else if ((code === 'PGRST204' || code === '42703') && /notes/i.test(m)) message = MSG.notas;
     else if (code === '23502') message = /description/i.test(m) ? MSG.descripcion : MSG.faltaDato;

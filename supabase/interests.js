@@ -24,7 +24,9 @@
     carga:         'No se han podido cargar los intereses registrados.',
     migracion4:    'Falta una actualización de la base de datos. Ejecuta el SQL «F6.4-intereses-automaticos» en Supabase. No se ha guardado nada.',
     noExiste:      'Ese abono ya no existe. Recarga la página.',
-    noEliminado:   'No se ha podido eliminar el abono. No se ha cambiado nada.'
+    noEliminado:   'No se ha podido eliminar el abono. No se ha cambiado nada.',
+    solape:        'Ya hay un abono de esta cuenta que cubre parte de ese periodo. Si es el calculado por la web, usa «Corregir con el dato real» en vez de registrar otro. No se ha guardado nada.',
+    directo:       'El abono y su ingreso solo se pueden cambiar juntos. Recarga la página e inténtalo de nuevo. No se ha guardado nada.'
   };
   var ORIGIN_PAID = 'abonado_banco', ORIGIN_CALC = 'calculado';
 
@@ -140,6 +142,8 @@
     else if (network) message = MSG.red;
     else if (/INTEREST_ACCOUNT_INVALID/.test(m)) message = MSG.cuenta;
     else if (/INTEREST_NOT_FOUND/.test(m)) message = MSG.noExiste;
+    else if (/INTEREST_PERIOD_OVERLAP/.test(m)) message = MSG.solape;
+    else if (/INTEREST_PAYMENT_DIRECT|INTEREST_LINKED_MOVEMENT/.test(m)) message = MSG.directo;
     else if (/INTEREST_NO_SESSION/.test(m) || code === '28000' || code === 'PGRST301' || /jwt/i.test(m)) message = MSG.sesion;
     else if (code === 'PGRST202' || code === '42883' || code === 'PGRST205' || code === '42P01') message = MSG.migracion;   // función o tabla inexistentes
     else if (code === '23514') message = MSG.reglas;

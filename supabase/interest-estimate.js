@@ -4,7 +4,8 @@
      las condiciones (account_remuneration_conditions), el inicio de remuneración, el saldo inicial, el hoy, o empieza un mes natural.
    · Base de días: real/365. El saldo de un día es el saldo AL CIERRE de ese día (incluye los movimientos de ese mismo día).
    · TIN → interés simple del tramo:  saldo remunerado × TIN × días / 365   (sin capitalizar dentro del tramo).
-     TAE → tasa efectiva anual:        saldo remunerado × ((1 + TAE)^(días/365) − 1)
+     TAE → tasa diaria equivalente:    saldo remunerado × días × ((1 + TAE)^(1/365) − 1)   (igual que el TIN: sin capitalizar dentro del tramo,
+           así el resultado no cambia por cómo se parta el periodo en tramos)
      Nunca se usa un tipo como si fuera el otro. Si una vigencia tiene los dos, se calcula con el TIN y se avisa.
      Los intereses de un tramo no se reinvierten en el saldo del siguiente.
    · Saldo remunerado = saldo total, limitado por el tope y a 0 si el saldo total no llega al mínimo. Sin condiciones guardadas NO se supone
@@ -154,7 +155,7 @@
           if (rate.tae != null) seg.note = (seg.note ? seg.note + ' ' : '') + 'La vigencia tiene también TAE (' + num(rate.tae) + ' %); se calcula con el TIN.';
         } else {
           seg.rateType = 'TAE'; seg.ratePct = Number(rate.tae);
-          seg.gross = seg.remunerated * (Math.pow(1 + seg.ratePct / 100, days / BASIS) - 1);
+          seg.gross = seg.remunerated * days * (Math.pow(1 + seg.ratePct / 100, 1 / BASIS) - 1);   // tasa diaria equivalente; no depende de los tramos
         }
       }
       segs.push(seg);
@@ -211,7 +212,7 @@
       'Saldo: saldo inicial de la cuenta más los movimientos y transferencias confirmados. El saldo de un día es el del cierre de ese día.',
       'Tramos: el periodo se parte cuando cambia el saldo, el tipo de interés, las condiciones o empieza un mes.',
       'TIN: interés simple del tramo = saldo remunerado × TIN × días / 365.',
-      'TAE: saldo remunerado × ((1 + TAE)^(días/365) − 1). El TIN y el TAE no se mezclan ni se convierten entre sí.',
+      'TAE: saldo remunerado × días × ((1 + TAE)^(1/365) − 1), su tasa diaria equivalente. El TIN y el TAE no se mezclan ni se convierten entre sí.',
       'Saldo remunerado: el saldo total limitado por el tope y a cero si no llega al mínimo. Sin condiciones guardadas se usa el saldo total y la estimación es parcial.',
       'Retención: ' + num(wh) + ' % del bruto de cada mes natural. Cada mes se redondea a céntimos y el total es la suma de los meses.',
       'Es una estimación: no se guarda como movimiento y puede diferir de lo que abone el banco.'

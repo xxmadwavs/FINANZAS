@@ -234,7 +234,7 @@
     return (placeholder ? '<option value="">' + esc(placeholder) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('');
   }
   var HINTS = {
-    ingreso: 'Aumenta el saldo de la cuenta. Los intereses bancarios se registran aquí, con la categoría «' + M.INTEREST_CATEGORY + '».',
+    ingreso: 'Aumenta el saldo de la cuenta. Los intereses de las cuentas remuneradas se registran con «Registrar intereses» (Cuentas o Intereses), que guarda también el periodo, el bruto y la retención.',
     gasto: 'Reduce el saldo de la cuenta. Con una fecha futura se registra como gasto previsto.'
   };
   function activeAccounts() { return data.accounts.filter(function (a) { return !a.isArchived; }); }
@@ -258,7 +258,7 @@
     var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
     $('mv-cat').innerHTML = options(cats, 'Sin categoría');
     $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
-    $('mv-cat-hint').textContent = t === 'ingreso' ? 'Elige «' + M.INTEREST_CATEGORY + '» para intereses del banco.' : '';
+    $('mv-cat-hint').textContent = t === 'ingreso' ? 'Para intereses de una cuenta remunerada usa «Registrar intereses»: un ingreso suelto con «' + M.INTEREST_CATEGORY + '» no entra en el histórico de intereses.' : '';
     ['mv-amount', 'mv-desc', 'mv-date', 'mv-acc', 'mv-cat', 'mv-notes'].forEach(function (id) { setError($(id), ''); });
   }
   // Token del envío: uno por cada vez que se abre el formulario. Con él, repetir el envío no guarda el movimiento dos veces.

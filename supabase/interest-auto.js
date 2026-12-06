@@ -128,7 +128,7 @@
             if (!prev.ok) return prev;
             return db().rpc('register_interest_payment', I.buildParams(v, account.name)).then(function (x) {
               if (!x.error) { created++; return { ok: true }; }
-              if (x.error.code === '23505') return { ok: true };   // otra pestaña lo acaba de generar: no se duplica
+              if (x.error.code === '23505' || /INTEREST_PERIOD_OVERLAP/.test(x.error.message || '')) return { ok: true };   // otra pestaña lo acaba de generar (o ya hay abono de ese mes): no se duplica
               return { ok: false, error: x.error };
             });
           });
