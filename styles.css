@@ -1294,3 +1294,4 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .gl-card.gl-alcanzado { border-color: var(--color-success); }
 .gl-card.gl-finalizado, .gl-card.gl-pausado { opacity: 0.85; }
 #goal-detail .ih-table th, #goal-detail .ih-table td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+.gl-actions { display: inline-flex; gap: var(--sp-1); }
