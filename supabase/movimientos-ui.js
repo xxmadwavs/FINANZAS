@@ -3,6 +3,8 @@
    · Ingreso en verde, Gasto en rojo, Transferencia en el acento neutro y sin signo: no es ingreso ni gasto.
    · Intereses bancarios: son un Ingreso; se distinguen por su categoría (insignia dorada), no por un tipo propio.
    · Reutiliza los componentes de F1 (.table--tx, .segmented, .badge, .modal…) y los estados de F2.5. Los datos van por window.Movements.
+   Filtros (F5.6): periodo (mes, año, fechas o todo), tipo, cuenta, categoría, importe y texto, combinables. Se guardan en App.filters (se conservan al cambiar de sección y al recargar);
+   los que Supabase resuelve (fechas, tipo, cuenta, categoría, importe) van en la consulta y el texto se busca en lo ya cargado. «Limpiar filtros» vuelve al mes elegido arriba, sin más filtros.
    Avisa con el evento «movementschange» al guardar: la ficha de cuenta y la vista general de Cuentas ya lo escuchan. */
 (function () {
   'use strict';
@@ -11,7 +13,7 @@
   if (!root || !M || !UI) return;
 
   var NBSP = '\u00a0', SEC = 'movimientos';
-  var SHOW = 50, shown = SHOW;   // en «Todo el historial» se pintan de 50 en 50
+  var SHOW = 50, shown = SHOW;   // fuera del mes (año, fechas, todo) se pintan de 50 en 50
   var data = { items: [], accounts: [], categories: [] }, loaded = false, busy = false, seq = 0, form = { type: 'gasto', editId: null, editRow: null };
 
   /* ---------- Utilidades de marcado ---------- */
@@ -31,10 +33,45 @@
   };
   var FILTERS = [['all', 'Todos']].concat(M.ORDER.map(function (t) { return [t, M.TYPES[t].plural]; }));
 
+  var MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  var PERIODS = [['mes', 'Mes'], ['anio', 'Año'], ['rango', 'Fechas'], ['todo', 'Todo']];
+  var KEYS = { 'mv-f-from': ['desde', 'from'], 'mv-f-to': ['hasta', 'to'], 'mv-f-min': ['min', 'min'], 'mv-f-max': ['max', 'max'] };   // campo → [clave guardada, clave del error]
+  var moreOpen = null, textTimer = null;
+
   function filter() { var f = App.filters.get(SEC, 'tipo'); return M.TYPES[f] ? f : 'all'; }
-  // Ámbito: «mes» (el periodo elegido arriba, por defecto) o «todo» (todo el historial, sin límite de fechas)
-  function allTime() { return App.filters.get(SEC, 'ambito') === 'todo'; }
-  function fetchData() { var p = App.period(); return M.load(p.year, p.month, { all: allTime() }); }
+  // Periodo: «mes» (el elegido arriba, por defecto), «anio», «rango» (desde / hasta) o «todo» (todo el historial)
+  function mode() { var a = App.filters.get(SEC, 'ambito'); return a === 'anio' || a === 'rango' || a === 'todo' ? a : 'mes'; }
+  function year() { var y = Number(App.filters.get(SEC, 'anio')); return y >= 1900 && y <= 2200 ? y : App.period().year; }
+  function parsed() { return M.parseFilters(App.filters.get(SEC)); }
+  function periodRange() {
+    var m = mode(), p = App.period();
+    if (m === 'mes') return M.monthRange(p.year, p.month);
+    if (m === 'anio') return { from: year() + '-01-01', to: year() + '-12-31' };
+    if (m === 'rango') { var v = parsed().values; return { from: v.from, to: v.to }; }
+    return null;
+  }
+  function inPeriod(iso) { var r = periodRange(); return !r || ((!r.from || iso >= r.from) && (!r.to || iso <= r.to)); }
+  // Filtros que se envían a Supabase: los guardados (solo los válidos) con el periodo ya convertido en fechas
+  function queryFilters() { var r = periodRange() || {}; return Object.assign({}, parsed().values, { from: r.from || null, to: r.to || null }); }
+  function fetchData() { return M.load(0, 0, { filters: queryFilters() }); }
+  // Los guardados sin la cuenta o la categoría que ya no existen o no corresponden al tipo
+  function current() { return M.reconcileFilters(parsed().values, data.accounts, data.categories); }
+  function nameOf(list, id) { var x = list.filter(function (o) { return o.id === id; })[0]; return x ? x.name : 'Desconocida'; }
+
+  // Filtros activos para mostrarlos como etiquetas. k = qué se quita al pulsar la etiqueta. El mes elegido arriba es el punto de partida, no un filtro.
+  function tags(v) {
+    var t = [], m = mode();
+    if (m === 'anio') t.push({ k: 'periodo', text: 'Año: ' + year() });
+    else if (m === 'todo') t.push({ k: 'periodo', text: 'Todo el historial' });
+    else if (m === 'rango') t.push({ k: 'periodo', text: v.from || v.to ? 'Fechas: ' + (v.from && v.to ? dateText(v.from) + ' – ' + dateText(v.to) : v.from ? 'desde ' + dateText(v.from) : 'hasta ' + dateText(v.to)) : 'Fechas sin definir' });
+    if (v.type) t.push({ k: 'tipo', text: 'Tipo: ' + M.TYPES[v.type].label });
+    if (v.accountId) t.push({ k: 'cuenta', text: 'Cuenta: ' + nameOf(data.accounts, v.accountId) });
+    if (v.categoryId) t.push({ k: 'categoria', text: 'Categoría: ' + nameOf(data.categories, v.categoryId) });
+    if (v.min != null || v.max != null) t.push({ k: 'importe', text: 'Importe: ' + (v.min != null && v.max != null ? fmt(v.min) + ' – ' + fmt(v.max) : v.min != null ? 'desde ' + fmt(v.min) : 'hasta ' + fmt(v.max)) });
+    if (v.text) t.push({ k: 'texto', text: 'Texto: «' + v.text + '»' });
+    return t;
+  }
+  function moreCount(v) { return (v.accountId ? 1 : 0) + (v.categoryId ? 1 : 0) + (v.min != null || v.max != null ? 1 : 0); }
 
   /* ---------- Lista ---------- */
   function rowHtml(x) {
@@ -56,40 +93,109 @@
       (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-edit="' + esc(x.key) + '" aria-label="Editar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-edit') + '</button>' : '') +
       (x.id ? '<button type="button" class="btn btn--icon btn--ghost btn--sm" data-mv-delete="' + esc(x.key) + '" aria-label="Eliminar ' + (x.type === 'transferencia' ? 'la transferencia' : x.type === 'gasto' ? 'el gasto' : 'el ingreso') + '">' + icon('i-delete') + '</button>' : '') + '</span></td></tr>';
   }
-  // Resumen del mes: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
-  function summaryHtml() {
-    var t = M.totals(data.items);
-    return '<p class="meta" id="mv-summary">' + (allTime() ? 'Todo el historial: ' : '') + 'Ingresos <b class="num">' + fmt(t.income) + '</b> · Gastos <b class="num">' + fmt(t.expense) + '</b> · Balance <b class="num">' + fmt(t.net, true) + '</b>' +
+  // Resumen de lo que se ve: las transferencias no son ingresos ni gastos, se muestran aparte y no cuentan en el balance
+  function summaryHtml(list, filtered) {
+    var t = M.totals(list);
+    return '<p class="meta" id="mv-summary">' + (filtered ? 'Con los filtros: ' : '') + 'Ingresos <b class="num">' + fmt(t.income) + '</b> · Gastos <b class="num">' + fmt(t.expense) + '</b> · Balance <b class="num">' + fmt(t.net, true) + '</b>' +
       (t.transfers ? ' · Transferencias entre cuentas <b class="num">' + fmt(t.transferred) + '</b> (no cuentan como ingreso ni gasto)' : '') + '</p>';
   }
-  function render() {
-    var f = filter(), all = allTime(), list = data.items.filter(function (x) { return M.matches(x, f); });
-    var seg = '<div class="mv-bar"><div class="segmented" role="group" aria-label="Alcance del historial">' +
-      '<button type="button" data-mv-scope="mes" aria-pressed="' + !all + '">Mes elegido</button>' +
-      '<button type="button" data-mv-scope="todo" aria-pressed="' + all + '">Todo el historial</button></div>' +
-      '<div class="segmented" role="group" aria-label="Tipo de movimiento">' + FILTERS.map(function (o) {
-        return '<button type="button" data-mv-filter="' + o[0] + '" aria-pressed="' + (f === o[0]) + '">' + o[1] + '</button>';
-      }).join('') + '</div></div>';
+
+  /* ---------- Filtros ---------- */
+  function shell() {
+    if ($('mv-results')) return;
+    root.innerHTML = '<div class="fi-hist"><div id="mv-filters" class="fi-hist"></div><div id="mv-active" class="mv-tags" role="group" aria-label="Filtros activos"></div><div id="mv-results" class="fi-hist"></div></div>';
+  }
+  // Repintar los campos quita el foco: se devuelve al mismo control
+  function keepFocus(fn) {
+    var a = document.activeElement, sel = null;
+    if (a && root.contains(a)) sel = a.id ? '#' + a.id : a.dataset.mvFilter ? '[data-mv-filter="' + a.dataset.mvFilter + '"]' : a.dataset.mvScope ? '[data-mv-scope="' + a.dataset.mvScope + '"]' : a.hasAttribute('data-mv-more-toggle') ? '[data-mv-more-toggle]' : null;
+    fn();
+    var n = sel && root.querySelector(sel); if (n) n.focus();
+  }
+  function opt(value, label, sel) { return '<option value="' + esc(value) + '"' + (sel ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+  function fld(id, label, control, cls) { return '<div class="field' + (cls ? ' ' + cls : '') + '"><label class="label" for="' + id + '">' + label + '</label>' + control + '</div>'; }
+  function yearOptions(sel) {
+    var y = new Date().getFullYear(), list = [], i;
+    for (i = y + 1; i >= y - 9; i--) list.push(i);
+    if (list.indexOf(sel) < 0) { list.push(sel); list.sort(function (a, b) { return b - a; }); }
+    return list.map(function (n) { return opt(n, n, n === sel); }).join('');
+  }
+  function seg(label, items, current, attr) {
+    return '<div class="segmented" role="group" aria-label="' + label + '">' + items.map(function (o) {
+      return '<button type="button" ' + attr + '="' + o[0] + '" aria-pressed="' + (current === o[0]) + '"' + (o[0] === 'todo' ? ' aria-label="Todo el historial"' : '') + '>' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function renderFilters() {
+    shell();
+    var m = mode(), p = App.period(), f = filter(), v = current(), g = App.filters.get(SEC), n = moreCount(v), period = '';
+    if (moreOpen === null) moreOpen = n > 0 || window.matchMedia('(min-width: 861px)').matches;
+    if (m === 'mes') period = fld('mv-f-month', 'Mes', '<select class="select" id="mv-f-month">' + MONTHS.map(function (name, i) { return opt(i, name, i === p.month); }).join('') + '</select>') + fld('mv-f-year', 'Año', '<select class="select" id="mv-f-year">' + yearOptions(p.year) + '</select>');
+    else if (m === 'anio') period = fld('mv-f-year', 'Año', '<select class="select" id="mv-f-year">' + yearOptions(year()) + '</select>');
+    else if (m === 'rango') period = fld('mv-f-from', 'Desde', '<input class="input" id="mv-f-from" type="date" value="' + esc(g.desde || '') + '"' + (v.to ? ' max="' + v.to + '"' : '') + '>') +
+      fld('mv-f-to', 'Hasta', '<input class="input" id="mv-f-to" type="date" value="' + esc(g.hasta || '') + '"' + (v.from ? ' min="' + v.from + '"' : '') + '>');
+    var search = fld('mv-f-text', 'Buscar', '<div class="input-affix input-affix--icon"><span class="input-affix__icon">' + icon('i-search') + '</span><input class="input" id="mv-f-text" type="search" autocomplete="off" placeholder="Descripción, cuenta, importe…" value="' + esc(g.texto || '') + '"></div>', 'mv-search');
+    var acc = fld('mv-f-acc', 'Cuenta', '<select class="select" id="mv-f-acc">' + opt('', 'Todas', !v.accountId) + data.accounts.map(function (a) { return opt(a.id, a.name + (a.isArchived ? ' (archivada)' : ''), a.id === v.accountId); }).join('') + '</select>');
+    var cats = M.filterCategories(data.categories, f === 'all' ? null : f);
+    function grp(label, kind) { var l = cats.filter(function (c) { return c.kind === kind; }); return l.length ? '<optgroup label="' + label + '">' + l.map(function (c) { return opt(c.id, c.name, c.id === v.categoryId); }).join('') + '</optgroup>' : ''; }
+    var cat = fld('mv-f-cat', 'Categoría', '<select class="select" id="mv-f-cat"' + (f === 'transferencia' ? ' disabled aria-describedby="mv-f-cat-h"' : '') + '>' + opt('', f === 'transferencia' ? 'No aplica' : 'Todas', !v.categoryId) +
+      (f === 'all' ? grp('Ingresos', 'ingreso') + grp('Gastos', 'gasto') : cats.map(function (c) { return opt(c.id, c.name, c.id === v.categoryId); }).join('')) + '</select>' +
+      (f === 'transferencia' ? '<span class="field__hint" id="mv-f-cat-h">Las transferencias no tienen categoría.</span>' : ''));
+    function money(id, key, label) { return fld(id, label, '<div class="input-affix"><input class="input" id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(g[key] || '') + '"><span class="input-affix__suffix">€</span></div>'); }
+    $('mv-filters').innerHTML = '<div class="mv-bar">' + seg('Periodo', PERIODS, m, 'data-mv-scope') + seg('Tipo de movimiento', FILTERS, f, 'data-mv-filter') +
+      '<button type="button" class="btn btn--secondary btn--sm" data-mv-more-toggle aria-expanded="' + moreOpen + '" aria-controls="mv-more">' + icon('i-filter') + '<span class="btn__label"></span></button></div>' +
+      '<div class="fi-filters">' + period + search + '</div>' +
+      '<div class="fi-filters" id="mv-more"' + (moreOpen ? '' : ' hidden') + '>' + acc + cat + money('mv-f-min', 'min', 'Importe mínimo') + money('mv-f-max', 'max', 'Importe máximo') + '</div>';
+    showErrors();
+  }
+  function showErrors() { var e = parsed().errors; Object.keys(KEYS).forEach(function (id) { var el = $(id); if (el) setError(el, e[KEYS[id][1]] || ''); }); }
+  function renderActive() {
+    var v = current(), t = tags(v), n = moreCount(v), b = root.querySelector('[data-mv-more-toggle] .btn__label');
+    if (b) b.textContent = 'Más filtros' + (n ? ' (' + n + ')' : '');
+    $('mv-active').innerHTML = t.length ? '<span class="meta">Filtros activos:</span>' + t.map(function (x) {
+      return '<button type="button" class="chip mv-tag" data-mv-remove="' + x.k + '" aria-label="Quitar filtro: ' + esc(x.text) + '">' + esc(x.text) + icon('i-close', 'icon--xs') + '</button>';
+    }).join('') + '<button type="button" class="btn btn--ghost btn--sm" data-mv-clear>Limpiar filtros</button>' : '<span class="meta">Sin filtros activos.</span>';
+  }
+  function setBusy(b) { var el = $('mv-results'); if (el) { el.classList.toggle('mv-busy', b); el.setAttribute('aria-busy', String(b)); } }
+
+  function renderResults() {
+    var v = current(), m = mode(), paged = m !== 'mes', t = tags(v), onlyPeriod = t.every(function (x) { return x.k === 'periodo'; });
+    var list = M.search(data.items.filter(function (x) { return M.matches(x, filter()); }), v.text);
     var body;
-    if (!data.items.length) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>' + (all ? 'Aún no has registrado ningún movimiento.' : 'No hay movimientos en este periodo.') + '</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
-    else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>' + (all ? 'No hay movimientos de este tipo en tu historial.' : 'No hay movimientos de este tipo en el periodo.') + '</p></div>';
+    if (!data.items.length && onlyPeriod) body = '<div class="empty empty--compact">' + icon('i-movements', 'icon--xl') + '<h3>Sin movimientos</h3><p>' + (m === 'todo' ? 'Aún no has registrado ningún movimiento.' : 'No hay movimientos en este periodo.') + '</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-new>Nuevo movimiento</button><button type="button" class="btn btn--ghost btn--sm" data-tf-new>Nueva transferencia</button></div></div>';
+    else if (!list.length) body = '<div class="empty empty--compact">' + icon('i-search', 'icon--xl') + '<h3>Sin resultados</h3><p>Ningún movimiento coincide con los filtros elegidos.</p><div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-clear>Limpiar filtros</button></div></div>';
     else body = '<div class="card card--flush table-wrap"><table class="table table--tx"><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="tx-col-acc">Cuenta</th><th class="num">Importe</th><th class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody>' +
-      (all ? list.slice(0, shown) : list).map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml() +
-      '<p class="meta">' + (all && list.length > shown ? 'Mostrando ' + shown + ' de ' + list.length + ' movimientos' : list.length + (list.length === 1 ? ' movimiento' : ' movimientos')) + '</p>' +
-      (all && list.length > shown ? '<div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-more>Mostrar más</button></div>' : '');
-    var pl = f === 'all' || f === 'gasto' ? M.plannedTotal(data.items, today()) : { count: 0 };
-    var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>' + (all ? 'Gastos previstos: ' : 'Gastos previstos este mes: ') + '<b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
-    root.innerHTML = '<div class="fi-hist">' + seg + planned + body + '</div>';
+      (paged ? list.slice(0, shown) : list).map(rowHtml).join('') + '</tbody></table></div>' + summaryHtml(list, t.length > 0) +
+      '<p class="meta" role="status">' + (paged && list.length > shown ? 'Mostrando ' + shown + ' de ' + list.length + ' movimientos' : list.length + (list.length === 1 ? ' movimiento' : ' movimientos')) + '</p>' +
+      (paged && list.length > shown ? '<div class="form-actions"><button type="button" class="btn btn--secondary btn--sm" data-mv-more>Mostrar más</button></div>' : '');
+    var pl = M.plannedTotal(list, today());
+    var planned = pl.count ? '<p class="notice notice--info" role="status">' + icon('i-info') + '<span>' + (m === 'mes' ? 'Gastos previstos este mes: ' : 'Gastos previstos: ') + '<b class="num">' + fmt(pl.total) + '</b> (' + pl.count + (pl.count === 1 ? ' gasto' : ' gastos') + ' con fecha posterior a hoy).</span></p>' : '';
+    $('mv-results').innerHTML = planned + body;
   }
 
   /* ---------- Carga ---------- */
-  function load() {
+  // Quita de lo guardado la cuenta o la categoría que Supabase ya no reconoce (borradas, o que no corresponden al tipo). Devuelve si cambió algo.
+  function dropStale(applied) {
+    var changed = false;
+    if (App.filters.get(SEC, 'cuenta') && !applied.accountId) { App.filters.set(SEC, 'cuenta', null); changed = true; }
+    if (App.filters.get(SEC, 'categoria') && !applied.categoryId) { App.filters.set(SEC, 'categoria', null); changed = true; }
+    return changed;
+  }
+  // soft: se cambió un filtro con la lista ya en pantalla; no se oculta nada, solo se atenúa el listado mientras llega el resultado
+  function load(soft) {
     var my = ++seq;
-    UI.show(SEC, 'loading', { label: 'Cargando movimientos…' });
+    soft = !!soft && loaded;
+    if (soft) setBusy(true); else UI.show(SEC, 'loading', { label: 'Cargando movimientos…' });
     return fetchData().then(function (r) {
       if (my !== seq) return;
-      if (!r.ok) { UI.show(SEC, 'error', { error: r.network ? 'conexion' : 'carga', text: r.network ? undefined : r.message, onAction: function (a) { if (a === 'retry') load(); } }); return; }
-      data = r; loaded = true; shown = SHOW; render(); UI.clear(SEC);
+      if (!r.ok) {
+        if (soft) { setBusy(false); $('mv-results').innerHTML = '<div class="notice notice--error" role="alert">' + icon('i-error') + '<span>' + esc(r.message) + '</span><button type="button" class="btn btn--secondary btn--sm" data-mv-retry>Reintentar</button></div>'; return; }
+        UI.show(SEC, 'error', { error: r.network ? 'conexion' : 'carga', text: r.network ? undefined : r.message, onAction: function (a) { if (a === 'retry') load(); } }); return;
+      }
+      data = r; loaded = true; shown = SHOW;
+      var dropped = dropStale(r.filters);
+      if (!soft || dropped) keepFocus(renderFilters);
+      renderActive(); renderResults(); setBusy(false);
+      if (!soft) UI.clear(SEC);
     });
   }
 
@@ -193,7 +299,7 @@
   // «Ingreso de 64,20 € registrado en Santander.» / «Gasto de 64,20 € registrado en Santander.»
   // Si la fecha cae en otro mes que el del historial abierto, se dice dónde verlo.
   function movementMessage(v) {
-    var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], p = App.period(), same = allTime() || v.date.slice(0, 7) === p.year + '-' + (p.month < 9 ? '0' : '') + (p.month + 1);
+    var acc = data.accounts.filter(function (a) { return a.id === v.accountId; })[0], same = inPeriod(v.date);
     return (M.isPlanned(v, today()) ? 'Gasto previsto' : M.TYPES[v.type].label) + ' de ' + fmt(v.amount) + (M.isPlanned(v, today()) ? ' para el ' + dateText(v.date) + ', registrado' : ' registrado') + (acc ? ' en ' + acc.name : '') + '.' + (same ? '' : ' Aparece en el historial de ' + monthText(v.date) + '.');
   }
   var FIELD = { amount: 'mv-amount', description: 'mv-desc', date: 'mv-date', accountId: 'mv-acc', categoryId: 'mv-cat', notes: 'mv-notes' };
@@ -263,15 +369,48 @@
   window.MovementsUI.remove = askDelete;
 
   /* ---------- Eventos ---------- */
+  // Un filtro que Supabase resuelve ha cambiado: se vuelve a consultar sin ocultar los filtros
+  function refresh() { shown = SHOW; renderActive(); load(true); }
+  function setFilterType(tipo) {
+    App.filters.set(SEC, 'tipo', tipo);
+    var cid = App.filters.get(SEC, 'categoria');
+    if (cid && !M.filterCategories(data.categories, tipo).some(function (c) { return c.id === cid; })) App.filters.set(SEC, 'categoria', null);   // la categoría no corresponde al nuevo tipo
+    keepFocus(renderFilters); refresh();
+  }
+  function setScope(next) {
+    var p = App.period(), r;
+    if (next === mode()) return;
+    App.filters.set(SEC, 'ambito', next === 'mes' ? null : next);
+    if (next === 'anio') App.filters.set(SEC, 'anio', String(p.year));
+    if (next === 'rango' && !App.filters.get(SEC, 'desde') && !App.filters.get(SEC, 'hasta')) { r = M.monthRange(p.year, p.month); App.filters.set(SEC, 'desde', r.from); App.filters.set(SEC, 'hasta', r.to); }   // se parte del mes elegido
+    keepFocus(renderFilters); refresh();
+  }
+  function removeFilter(k) {
+    if (k === 'periodo') ['ambito', 'anio', 'desde', 'hasta'].forEach(function (key) { App.filters.set(SEC, key, null); });
+    else if (k === 'tipo') { setFilterType(null); return; }
+    else if (k === 'importe') { App.filters.set(SEC, 'min', null); App.filters.set(SEC, 'max', null); }
+    else App.filters.set(SEC, k, null);
+    if (k === 'texto') clearTimeout(textTimer);
+    renderFilters(); refresh();
+    var first = root.querySelector('.mv-tags button'); if (first) first.focus();
+  }
+  function clearAll() {
+    clearTimeout(textTimer);
+    App.filters.clear(SEC);
+    renderFilters(); refresh();
+    var s = $('mv-f-text'); if (s) s.focus();
+  }
+
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit],[data-mv-delete],[data-mv-scope],[data-mv-more]');
+    var t = e.target.closest('[data-mv-filter],[data-mv-new],[data-mv-detail],[data-mv-edit],[data-mv-delete],[data-mv-scope],[data-mv-more],[data-mv-more-toggle],[data-mv-remove],[data-mv-clear],[data-mv-retry]');
     if (!t) return;
-    if (t.hasAttribute('data-mv-scope')) {
-      var next = t.dataset.mvScope === 'todo' ? 'todo' : null;
-      if ((next === 'todo') !== allTime()) { App.filters.set(SEC, 'ambito', next); load(); }
-      return;
-    }
-    if (t.hasAttribute('data-mv-more')) { shown += SHOW; render(); return; }
+    if (t.hasAttribute('data-mv-scope')) { setScope(t.dataset.mvScope); return; }
+    if (t.hasAttribute('data-mv-filter')) { setFilterType(t.dataset.mvFilter === 'all' ? null : t.dataset.mvFilter); return; }
+    if (t.hasAttribute('data-mv-remove')) { removeFilter(t.dataset.mvRemove); return; }
+    if (t.hasAttribute('data-mv-clear')) { clearAll(); return; }
+    if (t.hasAttribute('data-mv-retry')) { load(true); return; }
+    if (t.hasAttribute('data-mv-more-toggle')) { moreOpen = !moreOpen; $('mv-more').hidden = !moreOpen; t.setAttribute('aria-expanded', String(moreOpen)); return; }
+    if (t.hasAttribute('data-mv-more')) { shown += SHOW; renderResults(); return; }
     if (t.hasAttribute('data-mv-delete')) {
       askDelete(data.items.filter(function (x) { return x.key === t.dataset.mvDelete; })[0]);
       return;
@@ -287,12 +426,30 @@
       if (item && window.TransfersUI) window.TransfersUI.detail(item);
       return;
     }
-    App.filters.set(SEC, 'tipo', t.dataset.mvFilter === 'all' ? null : t.dataset.mvFilter);
-    shown = SHOW; render();
+  });
+  // Selectores y campos de fecha / importe: se aplican al elegir o al salir del campo (así no se consulta con un importe a medio escribir)
+  root.addEventListener('change', function (e) {
+    var el = e.target, id = el.id, p = App.period();
+    if (id === 'mv-f-month') App.setPeriod(p.year, Number(el.value));            // el mes es el periodo global de la cabecera: 'periodchange' recarga
+    else if (id === 'mv-f-year') { if (mode() === 'mes') App.setPeriod(Number(el.value), p.month); else { App.filters.set(SEC, 'anio', el.value); refresh(); } }
+    else if (id === 'mv-f-acc') { App.filters.set(SEC, 'cuenta', el.value); refresh(); }
+    else if (id === 'mv-f-cat') { App.filters.set(SEC, 'categoria', el.value); refresh(); }
+    else if (KEYS[id]) {
+      App.filters.set(SEC, KEYS[id][0], el.value.trim()); showErrors();
+      if (id === 'mv-f-from' || id === 'mv-f-to') renderFilters();             // los límites min / max del otro campo de fecha cambian
+      refresh();
+    }
+  });
+  // La búsqueda de texto no consulta a Supabase: filtra lo ya cargado, con una pequeña espera mientras se escribe
+  root.addEventListener('input', function (e) {
+    if (e.target.id !== 'mv-f-text') return;
+    var value = e.target.value;
+    clearTimeout(textTimer);
+    textTimer = setTimeout(function () { App.filters.set(SEC, 'texto', value); shown = SHOW; renderActive(); renderResults(); }, 200);
   });
   if (btnNew) btnNew.addEventListener('click', openNew);
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC && !busy) load(); });
-  document.addEventListener('periodchange', function () { if (App.section() === SEC && !allTime()) load(); });
+  document.addEventListener('periodchange', function () { if (App.section() === SEC && mode() === 'mes') { if (loaded) keepFocus(renderFilters); load(true); } });
   // Tras guardar (o si cambia algo desde otra sección) se vuelve a pedir todo: el formulario siempre usa cuentas y categorías al día
   document.addEventListener('movementschange', function () {
     if (App.section() === SEC) load();

@@ -18,6 +18,7 @@
   var INTEREST_CATEGORY = 'Intereses bancarios';
   var INTEREST_OPTION = '__intereses__';          // valor del selector cuando la categoría aún no existe: se crea al guardar
   var PAGE = 1000, MAX_PAGES = 30;
+  var LEDGER_COLS = 'account_id,occurred_on,kind,signed_amount,status,category_id,source,source_id,description';
   var DESC_MAX = 200, NOTES_MAX = 1000;
 
   var TYPES = Object.freeze({
@@ -216,8 +217,84 @@
   // Formulario de transferencia: i = { fromId, toId, amount, date, description, requestId }; activeIds = ids de las cuentas activas.
   function validateTransfer(i, activeIds) { return validate(Object.assign({}, i, { type: 'transferencia' }), activeIds); }
 
+
+  /* ---------- Filtros del historial (lógica pura) ---------- */
+  /* raw = lo que guarda App.filters: { desde, hasta, tipo, cuenta, categoria, min, max, texto } (textos tal y como se escriben).
+     Devuelve { values, errors }: values = { from, to, type, accountId, categoryId, min, max, text } con solo lo válido
+     (un campo con error no se aplica) y errors = { from, to, min, max } con el mensaje en español. */
+  function parseFilters(raw) {
+    var A = global.Accounts, r = raw || {}, errors = {}, v = { from: null, to: null, type: TYPES[r.tipo] ? r.tipo : null, accountId: r.cuenta || null, categoryId: r.categoria || null, min: null, max: null, text: String(r.texto || '').trim() };
+    function date(txt, key) {
+      if (!txt) return;
+      var d = A.parseDate(txt, true);   // también fechas futuras: hay gastos previstos
+      if (d.error) errors[key] = 'Introduce una fecha válida.'; else v[key] = d.value;
+    }
+    function amount(txt, key) {
+      if (txt == null || String(txt).trim() === '') return;
+      var a = A.parseAmount(txt);
+      if (a.error === 'range') errors[key] = 'El importe es demasiado grande.';
+      else if (a.error) errors[key] = 'Introduce un importe válido, por ejemplo 64,20.';
+      else if (a.value < 0) errors[key] = 'El importe no puede ser negativo.';
+      else v[key] = a.value;
+    }
+    date(r.desde, 'from'); date(r.hasta, 'to');
+    if (v.from && v.to && v.from > v.to) { errors.to = 'La fecha final no puede ser anterior a la inicial.'; v.to = null; }
+    amount(r.min, 'min'); amount(r.max, 'max');
+    if (v.min != null && v.max != null && v.min > v.max) { errors.max = 'El máximo no puede ser menor que el mínimo.'; v.max = null; }
+    return { values: v, errors: errors };
+  }
+
+  /* Quita de los filtros lo que ya no cuadra con las cuentas y categorías del usuario: una cuenta o categoría que no existe (o no es suya),
+     y una categoría que no corresponde al tipo elegido (las transferencias no tienen categoría). */
+  function reconcileFilters(f, accounts, cats) {
+    var v = Object.assign({}, f);
+    if (v.accountId && !(accounts || []).some(function (a) { return a.id === v.accountId; })) v.accountId = null;
+    if (v.categoryId) {
+      var c = (cats || []).filter(function (x) { return x.id === v.categoryId; })[0];
+      if (!c || v.type === 'transferencia' || (v.type && c.kind !== v.type)) v.categoryId = null;
+    }
+    return v;
+  }
+
+  // Categorías que se pueden elegir como filtro según el tipo: solo las de ese tipo; ninguna para las transferencias; con «Todos», las de ingresos y las de gastos.
+  function filterCategories(cats, type) {
+    if (type === 'transferencia') return [];
+    return (cats || []).filter(function (c) { return (c.kind === 'ingreso' || c.kind === 'gasto') && (!type || c.kind === type); })
+      .sort(function (a, b) { return fold(a.name) < fold(b.name) ? -1 : fold(a.name) > fold(b.name) ? 1 : 0; });
+  }
+
+  /* Aplica los filtros que Supabase puede resolver (fechas, cuenta, categoría, tipo e importe) a una consulta de account_ledger.
+     Siempre limita a las cuentas del usuario (ownIds). El importe se compara en valor absoluto: gastos y patas de transferencia son negativos. */
+  function applyFilters(q, f, ownIds) {
+    if (f.from) q = q.gte('occurred_on', f.from);
+    if (f.to) q = q.lte('occurred_on', f.to);
+    q = f.accountId ? q.eq('account_id', f.accountId) : q.in('account_id', ownIds);
+    if (f.categoryId) q = q.eq('category_id', f.categoryId);
+    if (f.type === 'ingreso') q = q.in('kind', ['ingreso', 'interes']);
+    else if (f.type === 'gasto') q = q.eq('kind', 'gasto');
+    else if (f.type === 'transferencia') q = q.ilike('kind', 'transf%');
+    var lo = f.min, hi = f.max;
+    if (lo != null && hi != null) q = q.or('and(signed_amount.gte.' + lo + ',signed_amount.lte.' + hi + '),and(signed_amount.lte.' + (-lo) + ',signed_amount.gte.' + (-hi) + ')');
+    else if (lo != null) q = q.or('signed_amount.gte.' + lo + ',signed_amount.lte.' + (-lo));
+    else if (hi != null) q = q.gte('signed_amount', -hi).lte('signed_amount', hi);
+    return q;
+  }
+
+  /* Búsqueda de texto sobre los movimientos ya cargados (sin distinguir mayúsculas ni tildes). Todas las palabras deben aparecer en alguno de estos datos:
+     descripción, categoría, cuenta (en una transferencia, origen y destino), importe (64,20 · 64.20 · 1.250,40) y fecha (AAAA-MM-DD · DD/MM/AAAA). */
+  function haystack(x) {
+    var p = String(x.date || '').split('-'), plain = (Math.abs(x.amount) || 0).toFixed(2), es = plain.replace('.', ',');
+    return fold([x.description, x.category, x.accountName, x.fromName, x.toName, plain, es, es.replace(/\B(?=(\d{3})+(?!\d))/g, '.'), x.date, p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''].join(' '));
+  }
+  function search(items, text) {
+    var terms = fold(text).split(/\s+/).filter(Boolean);
+    if (!terms.length) return items;
+    return (items || []).filter(function (x) { var h = haystack(x); return terms.every(function (t) { return h.indexOf(t) >= 0; }); });
+  }
+
   var pure = { TYPES: TYPES, ORDER: ORDER, FORM_TYPES: FORM_TYPES, validateTransfer: validateTransfer, totals: totals, buildUpdate: buildUpdate, INTEREST_CATEGORY: INTEREST_CATEGORY, INTEREST_OPTION: INTEREST_OPTION, classify: classify, signedAmount: signedAmount,
-    validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, isPlanned: isPlanned, plannedTotal: plannedTotal, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName };
+    validate: validate, buildInsert: buildInsert, dedupe: dedupe, build: build, isPlanned: isPlanned, plannedTotal: plannedTotal, matches: matches, categoryOptions: categoryOptions, monthRange: monthRange, isInterestName: isInterestName,
+    parseFilters: parseFilters, reconcileFilters: reconcileFilters, filterCategories: filterCategories, applyFilters: applyFilters, search: search };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Movements = pure; return; }
 
@@ -248,14 +325,49 @@
     return go(0).then(function () { return rows; });
   }
 
+  /* Otra pata de cada transferencia que aparece con una sola pata (al filtrar por cuenta solo llega la de esa cuenta): hace falta para mostrar origen y destino. */
+  function otherLegs(c, rows, ownIds) {
+    var legs = {}, ids = [];
+    rows.forEach(function (r) { if (r.source_id && /^transf/i.test(String(r.kind || ''))) legs[r.source_id] = (legs[r.source_id] || 0) + 1; });
+    Object.keys(legs).forEach(function (id) { if (legs[id] < 2) ids.push(id); });
+    var parts = [];
+    for (var i = 0; i < ids.length; i += 50) parts.push(ids.slice(i, i + 50));
+    return Promise.all(parts.map(function (part) {
+      return c.from('account_ledger').select(LEDGER_COLS).in('source_id', part).in('account_id', ownIds).then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    })).then(function (lists) { return [].concat.apply([], lists); });
+  }
+
+  /* Historial con filtros (f viene de parseFilters + el periodo ya resuelto en from / to). Primero las cuentas y categorías del usuario (RLS) y luego
+     el libro, limitado a esas cuentas. Devuelve además `filters`: los filtros que de verdad se han aplicado (sin cuentas ni categorías que ya no existen). */
+  function loadFiltered(f) {
+    var c = db();
+    return Promise.all([
+      c.from('categories').select('id,name,kind').order('name', { ascending: true }),
+      c.from('accounts').select('id,name,bank,is_archived').order('created_at', { ascending: true })
+    ]).then(function (res) {
+      if (res[0].error) throw res[0].error;
+      if (res[1].error) throw res[1].error;
+      var cats = res[0].data || [], accounts = (res[1].data || []).map(function (a) { return { id: a.id, name: a.name, bank: a.bank, isArchived: !!a.is_archived }; });
+      var ids = accounts.map(function (a) { return a.id; }), clean = reconcileFilters(f, accounts, cats);
+      if (!ids.length) return { ok: true, items: [], accounts: accounts, categories: cats, filters: clean };
+      return pages(function () {
+        return applyFilters(c.from('account_ledger').select(LEDGER_COLS), clean, ids).order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
+      }).then(function (rows) {
+        return clean.accountId ? otherLegs(c, rows, ids).then(function (more) { return rows.concat(more); }) : rows;
+      }).then(function (rows) { return { ok: true, items: build(rows, cats, accounts), accounts: accounts, categories: cats, filters: clean }; });
+    });
+  }
+
   /* Movimientos de un mes (o, con opts.all, de TODO el historial del usuario) + cuentas y categorías para el formulario.
-     Siempre del más reciente al más antiguo. { ok, items, accounts, categories } */
+     Siempre del más reciente al más antiguo. { ok, items, accounts, categories }
+     Con opts.filters ({ from, to, type, accountId, categoryId, min, max }) se consulta con esos filtros y se añade `filters` (los aplicados). */
   function load(year, month, opts) {
     return run(function () {
+      if (opts && opts.filters) return loadFiltered(opts.filters);
       var c = db(), all = !!(opts && opts.all), r = all ? null : monthRange(year, month);
       return Promise.all([
         pages(function () {
-          var q = c.from('account_ledger').select('account_id,occurred_on,kind,signed_amount,status,category_id,source,source_id,description');
+          var q = c.from('account_ledger').select(LEDGER_COLS);
           if (r) q = q.gte('occurred_on', r.from).lte('occurred_on', r.to);
           return q.order('occurred_on', { ascending: false }).order('source_id', { ascending: true });
         }),
@@ -340,7 +452,7 @@
   }
 
   /* Guarda los cambios de un ingreso, un gasto o una transferencia (values viene de validate / validateTransfer). Es un UPDATE de una sola fila:
-     los saldos se recalculan solos con la vista account_balances. Si no cambia ninguna fila (ya no existe o RLS lo impide) se avisa. */
+     los saldos se recalculan solos con la vista account_balances. Solo toca filas del usuario de la sesión (user_id, además de RLS). Si no cambia ninguna fila (ya no existe o no es suya) se avisa. */
   function update(kind, id, values, opts) {
     return run(function () {
       var Auth = global.Auth;
@@ -352,7 +464,7 @@
         return cat.then(function (categoryId) {
           v.categoryId = categoryId;
           var up = buildUpdate(tr ? Object.assign(v, { type: 'transferencia' }) : v, opts);
-          return db().from(up.table).update(up.row).eq('id', id).select('id').then(function (r) {
+          return db().from(up.table).update(up.row).eq('id', id).eq('user_id', s.user.id).select('id').then(function (r) {
             if (r.error) throw r.error;
             return (r.data || []).length ? { ok: true, id: id, table: up.table } : { ok: false, message: MSG.noEncontrado };
           });
@@ -362,7 +474,7 @@
   }
 
   /* Elimina un ingreso, un gasto o una transferencia (una sola fila de movements o de transfers). Los saldos se recalculan solos con la vista
-     account_balances y una transferencia desaparece de sus dos cuentas a la vez. Si no se borra ninguna fila (ya no existe o RLS lo impide) se avisa. */
+     account_balances y una transferencia desaparece de sus dos cuentas a la vez. Solo borra filas del usuario de la sesión (user_id, además de RLS). Si no se borra ninguna (ya no existe o no es suya) se avisa. */
   function remove(kind, id) {
     return run(function () {
       var Auth = global.Auth;
@@ -371,7 +483,7 @@
       return Auth.getSession().then(function (s) {
         if (!s.ok || !s.user) { var er = new Error(MSG.sesion); er.code = 'PGRST301'; throw er; }
         var table = kind === 'transferencia' ? 'transfers' : 'movements';
-        return db().from(table).delete().eq('id', id).select('id').then(function (r) {
+        return db().from(table).delete().eq('id', id).eq('user_id', s.user.id).select('id').then(function (r) {
           if (r.error) throw r.error;
           return (r.data || []).length ? { ok: true, id: id, table: table } : { ok: false, message: MSG.noEliminado };
         });
