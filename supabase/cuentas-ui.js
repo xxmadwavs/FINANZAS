@@ -110,7 +110,10 @@
   function render() {
     captureDrafts();
     var active = accounts.filter(function (a) { return !a.isArchived; }), archived = accounts.filter(function (a) { return a.isArchived; }), miss = A.missing(accounts), html = '<div class="layout">';
-    html += '<div class="form-actions" style="justify-content:flex-end"><button type="button" class="btn btn--primary" data-new>' + icon('i-plus') + '<span class="btn__label">Nueva cuenta</span></button></div>';
+    var hasRem = active.some(function (a) { return a.kind === 'remunerada'; });   // F6.1
+    html += '<div class="form-actions" style="justify-content:flex-end">' +
+      (hasRem && window.InterestsUI ? '<button type="button" class="btn btn--secondary" data-int-new>' + icon('i-interest') + '<span class="btn__label">Registrar intereses</span></button>' : '') +
+      '<button type="button" class="btn btn--primary" data-new>' + icon('i-plus') + '<span class="btn__label">Nueva cuenta</span></button></div>';
     if (meta.pending) html += '<div class="notice notice--warning" role="status">' + icon('i-warning') + '<span>Falta ejecutar en Supabase el SQL «F4.2-informacion-cuentas». Hasta entonces no se podrán guardar los datos nuevos de las cuentas ni sus tipos de interés.</span></div>';
     if (active.length && !window.AccountsOverviewUI) html += '<section aria-label="Mis cuentas"><div class="grid grid--3">' + active.map(cardHtml).join('') + '</div></section>';
     if (archived.length) {
@@ -231,7 +234,8 @@
       '<div class="item-card__head"><div class="item-card__title"><span class="label">Histórico de tipos</span></div>' +
       '<button type="button" class="btn btn--secondary btn--sm" data-rate="' + esc(a.id) + '">' + icon('i-plus') + '<span class="btn__label">' + (a.rates.length ? 'Actualizar tipos' : 'Registrar tipos') + '</span></button></div>' +
       ratesTable(a) +
-      '<p class="meta">El histórico no se modifica: cada cambio se añade con su fecha de vigencia y los intereses ya registrados no cambian.</p></div>';
+      '<p class="meta">El histórico no se modifica: cada cambio se añade con su fecha de vigencia y los intereses ya registrados no cambian.</p></div>' +
+      (window.InterestsUI ? '<div id="acc-interests"></div>' : '');   // F6.1: intereses abonados y su detalle fiscal
     return h;
   }
 
@@ -242,6 +246,7 @@
     $('acc-detail-arch').textContent = a.isArchived ? 'Reactivar cuenta' : 'Archivar cuenta';
     $('acc-detail-body').innerHTML = (window.Ficha ? '<div id="acc-ficha" style="display:contents"></div>' : '') + detailHtml(a);
     if (window.Ficha) window.Ficha.mount($('acc-ficha'), a, function () { return accounts; });   // F4.4: saldo, evolución, totales e historial de la cuenta
+    if (window.InterestsUI && $('acc-interests')) window.InterestsUI.mount($('acc-interests'), a);   // F6.1
   }
   function openDetail(id) { if (!byId(id)) return; fillDetail(id); if (!dlgDetail.open) dlgDetail.showModal(); }
 
