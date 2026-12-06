@@ -99,3 +99,41 @@ test('formulario de aportación/retirada: importe > 0, no retirar más de lo con
   assert.ok(G.validateContribution({ kind: 'aportacion', amount: '5', date: '2099-01-01' }, g, pr).errors.date);
   assert.ok(G.validateContribution({ kind: 'aportacion', amount: '5', date: '2026-12-01' }, goal({ status: 'cancelado' }), pr).errors.kind);
 });
+
+/* ---------- F7.5 · Cuentas, reservado, edición ---------- */
+const accts = [{ id: 'rv', name: 'Revolut', balance: 3000, isArchived: false }, { id: 'tr', name: 'Trade Republic', balance: 10000, isArchived: false }, { id: 'pr', name: 'Principal', balance: 500, isArchived: false }];
+const viv = { id: 'viv', name: 'Vivienda', target: 20000, initial: 0, startDate: '2026-06-01', status: 'activo', accountIds: ['rv', 'tr'] };
+const vac = { id: 'vac', name: 'Vacaciones', target: 1500, initial: 0, startDate: '2026-06-01', status: 'activo', accountIds: ['rv'] };
+const old = { id: 'old', name: 'Viejo', target: 900, initial: 0, startDate: '2026-01-01', status: 'completado', accountIds: ['rv'] };
+const ops = [
+  { id: 'o1', goalId: 'viv', kind: 'aportacion', amount: 500, accountId: 'rv', date: '2026-07-01', createdAt: '1' },
+  { id: 'o2', goalId: 'vac', kind: 'aportacion', amount: 1500, accountId: 'rv', date: '2026-07-02', createdAt: '2' },
+  { id: 'o3', goalId: 'vac', kind: 'retirada', amount: 400, accountId: 'rv', date: '2026-08-01', createdAt: '3' },
+  { id: 'o4', goalId: 'old', kind: 'aportacion', amount: 900, accountId: 'rv', date: '2026-03-01', createdAt: '0' }];
+const ctx = { accounts: accts, goals: [viv, vac, old], contributions: ops };
+
+test('reservado por cuenta: varios objetivos de la misma cuenta, sin contar finalizados; el patrimonio no cambia', () => {
+  assert.deepEqual(plain(G.reservedByAccount(ctx.goals, ops)), { rv: 1600 });   // 500 + 1500 − 400 (el completado no reserva)
+  const al = G.accountAllocation(accts, ctx.goals, ops);
+  assert.deepEqual(plain(al.map(a => [a.id, a.balance, a.reserved, a.free])), [['rv', 3000, 1600, 1400], ['tr', 10000, 0, 10000], ['pr', 500, 0, 500]]);
+  assert.equal(al.reduce((s, a) => s + a.balance, 0), 13500, 'el total sigue siendo la suma de saldos: lo reservado no se suma');
+});
+test('aportación: cuenta obligatoria y del objetivo; no más que lo libre de la cuenta', () => {
+  const pr = G.progress(viv, ops, '2026-12-06');
+  const base = { kind: 'aportacion', date: '2026-12-01' };
+  assert.ok(G.validateContribution({ ...base, amount: '1.400,00', accountId: 'rv' }, viv, pr, null, ctx).ok);
+  assert.match(G.validateContribution({ ...base, amount: '1.400,01', accountId: 'rv' }, viv, pr, null, ctx).errors.amount, /solo quedan 1.400,00 €/);
+  assert.ok(G.validateContribution({ ...base, amount: '10', accountId: '' }, viv, pr, null, ctx).errors.accountId);
+  assert.ok(G.validateContribution({ ...base, amount: '10', accountId: 'pr' }, viv, pr, null, ctx).errors.accountId, 'Principal no es cuenta de Vivienda');
+  assert.equal(G.validateContribution({ ...base, amount: '10', accountId: 'tr' }, viv, pr, null, ctx).values.accountId, 'tr');
+});
+test('edición: la operación editada no se cuenta dos veces (ni en lo libre ni en lo conseguido)', () => {
+  // Editar o1 (500 en Revolut) a 1.900: libre sin o1 = 3000 − 1100 = 1900 → válido; 1.900,01 no
+  const prV = G.progress(viv, ops, '2026-12-06');
+  assert.ok(G.validateContribution({ kind: 'aportacion', amount: '1.900', accountId: 'rv', date: '2026-07-01', editingId: 'o1' }, viv, prV, null, ctx).ok);
+  assert.ok(G.validateContribution({ kind: 'aportacion', amount: '1.900,01', accountId: 'rv', date: '2026-07-01', editingId: 'o1' }, viv, prV, null, ctx).errors.amount);
+  // Editar la retirada o3 (400) de Vacaciones: sin ella hay 1.500 → se puede subir a 1.500, no a 1.500,01
+  const prA = G.progress(vac, ops, '2026-12-06');
+  assert.ok(G.validateContribution({ kind: 'retirada', amount: '1500', accountId: 'rv', date: '2026-08-01', editingId: 'o3' }, vac, prA, null, ctx).ok);
+  assert.ok(G.validateContribution({ kind: 'retirada', amount: '1500,01', accountId: 'rv', date: '2026-08-01', editingId: 'o3' }, vac, prA, null, ctx).errors.amount);
+});
