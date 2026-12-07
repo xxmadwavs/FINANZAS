@@ -86,7 +86,7 @@
       var nm = title(b), c = b.scope === 'categoria' ? catOf(b.category_id) : null;
       return '<tr data-bg-row="' + esc(b.id) + '"><td>' + esc(nm) + (c && c.is_archived ? ' <span class="meta">(archivada)</span>' : '') + (b.name ? '<br><span class="meta">' + esc(b.name) + '</span>' : '') + '</td>' +
         '<td class="hide-sm">' + (b.scope === 'total' ? 'Total' : 'Categoría') + '</td><td class="num">' + money(b.amount, 'sm') + '</td><td>' + (B.fixed(b) ? '<span class="badge badge--accent bg-fixed" title="Se repite todos los meses con el mismo límite">' + icon('i-repeat', 'icon--xs') + 'Fijo</span>' + ' ' : '') + esc(B.rangeText(b)) + '</td><td>' + badge[B.status(b, A.today())] + '</td>' +
-        '<td class="tx-col-act"><button type="button" class="btn btn--icon btn--ghost btn--sm" data-bg-edit="' + esc(b.id) + '" aria-label="' + esc('Editar presupuesto «' + nm + '» ' + B.rangeText(b)) + '" title="Editar">' + icon('i-edit') + '</button></td></tr>';
+        '<td class="tx-col-act"><button type="button" class="btn btn--icon btn--ghost btn--sm" data-bg-edit="' + esc(b.id) + '" aria-label="' + esc('Editar presupuesto «' + nm + '» ' + B.rangeText(b)) + '" title="Editar">' + icon('i-edit') + '</button><button type="button" class="btn btn--icon btn--ghost btn--sm" data-bg-del="' + esc(b.id) + '" aria-label="' + esc('Eliminar presupuesto «' + nm + '» ' + B.rangeText(b)) + '" title="Eliminar">' + icon('i-delete') + '</button></td></tr>';
     }).join('');
     return '<section class="fi-hist" aria-labelledby="bg-h-all"><div class="chart__head"><h3 id="bg-h-all">Todos los presupuestos</h3>' + seg + '</div>' +
       (rows.length ? '<div class="table-wrap"><table class="table ih-table"><caption class="visually-hidden">Presupuestos</caption><thead><tr><th scope="col">Presupuesto</th><th scope="col" class="hide-sm">Tipo</th><th scope="col" class="num">Límite mensual</th><th scope="col">Periodo</th><th scope="col">Estado</th><th scope="col" class="tx-col-act"><span class="visually-hidden">Acciones</span></th></tr></thead><tbody>' + body + '</tbody></table></div>'
@@ -230,10 +230,11 @@
       '<label class="check"><input type="checkbox" id="bg-fixed"><span>Fijo: se repite todos los meses con el mismo límite, sin fecha de fin</span></label>' +
       '<div class="field"><label class="label" for="bg-name">Nombre (opcional)</label><input class="input" id="bg-name" maxlength="' + B.NAME_MAX + '" autocomplete="off"></div>' +
       '<p class="meta" id="bg-note" style="margin:0"></p></div>' +
-      '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="bg-save">Guardar</button></div></form>';
+      '<div class="modal__foot"><button type="button" class="btn btn--ghost bg-del-btn" id="bg-del" hidden>' + icon('i-delete') + '<span class="btn__label">Eliminar</span></button><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="bg-save">Guardar</button></div></form>';
     document.body.appendChild(dlg);
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
+      if (e.target.closest('#bg-del')) { var id = dlg.dataset.edit; dlg.close(); openDelete(id); return; }
       var s = e.target.closest('[data-scope]'); if (s && !dlg.dataset.edit) { dlg.dataset.scope = s.dataset.scope; setError($('bg-cat'), ''); setError($('bg-start'), ''); sync(); }
     });
     dlg.addEventListener('input', function (e) { if (e.target.id) setError(e.target, ''); });
@@ -247,7 +248,7 @@
     var sc = dlg.dataset.scope, ed = dlg.dataset.edit ? byId(dlg.dataset.edit) : null;
     Array.prototype.forEach.call(dlg.querySelectorAll('[data-scope]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.scope === sc)); b.disabled = !!ed; });
     $('bg-cat-f').hidden = sc !== 'categoria'; $('bg-cat').disabled = !!ed;
-    $('bg-scope-h').textContent = ed ? 'El tipo y la categoría no se cambian. Para otro límite desde un mes, pon aquí un mes de fin y crea uno nuevo.'
+    $('bg-scope-h').textContent = ed ? 'El tipo y la categoría no se cambian. Para otro límite desde un mes, desmarca «Fijo», pon un mes de fin y crea uno nuevo.'
       : sc === 'total' ? 'Límite para la suma de todos tus gastos del mes, con o sin categoría.' : 'Límite para los gastos de una categoría.';
   }
   function open(id) {
@@ -269,6 +270,7 @@
     $('bg-note').textContent = ed ? 'Si cambias el límite, el nuevo importe se aplica a todos los meses de este presupuesto, también a los pasados.' : 'Se aplica a cada mes natural del periodo. Solo puede haber un presupuesto total y uno por categoría en cada mes.';
     ['bg-cat', 'bg-amount', 'bg-start', 'bg-end', 'bg-name', 'bg-scope-f'].forEach(function (x) { setError($(x), ''); });
     $('bg-save').textContent = ed ? 'Guardar cambios' : 'Crear presupuesto';
+    $('bg-del').hidden = !ed;
     sync();
     if (!dlg.open) dlg.showModal();
     $('bg-amount').focus();
@@ -321,6 +323,35 @@
     if (!xdlg.open) xdlg.showModal();
   }
 
+  /* ---------- Eliminar (con confirmación) ---------- */
+  var ddlg = null;
+  function openDelete(id) {
+    var b = byId(id); if (!b || st.busy) return;
+    if (!ddlg) {
+      ddlg = document.createElement('dialog'); ddlg.className = 'modal'; ddlg.id = 'bg-del-dlg'; ddlg.setAttribute('aria-labelledby', 'bg-del-t');
+      document.body.appendChild(ddlg);
+      ddlg.addEventListener('click', function (e) {
+        if (e.target === ddlg || e.target.closest('[data-close]')) { ddlg.close(); return; }
+        var ok = e.target.closest('[data-bg-del-ok]'); if (!ok || st.busy) return;
+        var bud = byId(ok.dataset.bgDelOk), name = bud ? title(bud) : 'Presupuesto';
+        st.busy = true; ok.disabled = true;
+        B.remove(ok.dataset.bgDelOk).then(function (r) {
+          st.busy = false; ok.disabled = false;
+          if (!r.ok) { UI.toast.error(r.message); return; }
+          ddlg.close(); UI.toast('success', 'Presupuesto eliminado: ' + name + '.');
+          load(true); document.dispatchEvent(new CustomEvent('budgetschange'));
+        });
+      });
+    }
+    var cur = B.status(b, A.today()) !== 'finalizado' && !B.endKey(b);
+    ddlg.innerHTML = '<div class="modal__head"><h3 class="modal__title" id="bg-del-t">Eliminar presupuesto · ' + esc(title(b)) + '</h3><button type="button" class="btn btn--icon btn--ghost btn--sm" data-close aria-label="Cerrar">' + icon('i-close') + '</button></div>' +
+      '<div class="modal__body"><p style="margin:0">Se eliminará el límite de ' + esc(fmt(b.amount)) + ' al mes (' + esc(B.rangeText(b)) + ') de todos sus meses, también del seguimiento y la comparativa de meses pasados, junto con sus avisos.</p>' +
+      '<p class="meta" style="margin:0">Tus movimientos y saldos no cambian.' + (cur ? ' Si solo quieres que deje de aplicarse a partir de ahora, edítalo y ponle un mes de fin: así conservas el historial.' : '') + ' Esta acción no se puede deshacer.</p></div>' +
+      '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="button" class="btn btn--danger" data-bg-del-ok="' + esc(b.id) + '">' + icon('i-delete') + '<span class="btn__label">Eliminar</span></button></div>';
+    ddlg.showModal();
+    ddlg.querySelector('[data-close].btn--secondary').focus();
+  }
+
   /* ---------- Carga (presupuestos, categorías y movimientos; solo lectura salvo crear/editar) ---------- */
   function load(soft) {
     var my = ++st.seq;
@@ -347,7 +378,8 @@
   }
 
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-bg-new],[data-bg-edit],[data-bg-view],[data-bg-detail],[data-bg-alerts-cfg],[data-bg-tab]'); if (!t) return;
+    var t = e.target.closest('[data-bg-del],[data-bg-new],[data-bg-edit],[data-bg-view],[data-bg-detail],[data-bg-alerts-cfg],[data-bg-tab]'); if (!t) return;
+    if (t.hasAttribute('data-bg-del')) { openDelete(t.dataset.bgDel); return; }
     if (t.hasAttribute('data-bg-tab')) { App.filters.set(SEC, 'vista', t.dataset.bgTab === 'comparativa' ? 'comparativa' : null); render(); var f = root.querySelector('[data-bg-tab="' + t.dataset.bgTab + '"]'); if (f) f.focus(); return; }
     if (t.hasAttribute('data-bg-alerts-cfg')) openCfg();
     else if (t.hasAttribute('data-bg-detail')) openDetail(t.dataset.bgDetail);

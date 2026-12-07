@@ -182,5 +182,12 @@
   }
   function update(id, v) { return one(function () { return db().from('budgets').update({ name: v.name, amount: v.amount, start_date: v.start_date, end_date: v.end_date }).eq('id', id).select(COLS); }); }
 
-  global.Budgets = Object.assign({ list: list, create: create, update: update, MSG: MSG }, pure);
+  /* Elimina un presupuesto (y, en Supabase, sus avisos registrados). No toca movimientos ni saldos. */
+  function remove(id) {
+    return Promise.resolve().then(function () { return db().from('budgets').delete().eq('id', id).select('id'); }).then(function (r) {
+      if (r.error) { var f = fail(r.error); if (/permission denied|42501/.test(String(r.error.message) + ' ' + r.error.code)) f.message = 'Falta ejecutar el SQL «F9.5-eliminar-presupuestos» en Supabase. No se ha eliminado nada.'; return f; }
+      return (r.data || []).length ? { ok: true } : { ok: false, message: 'No se ha eliminado: falta ejecutar el SQL «F9.5-eliminar-presupuestos» en Supabase o el presupuesto ya no existe.' };
+    }).catch(fail);
+  }
+  global.Budgets = Object.assign({ list: list, create: create, update: update, remove: remove, MSG: MSG }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);
