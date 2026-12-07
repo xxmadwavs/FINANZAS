@@ -1405,3 +1405,36 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 /* F9.5 · Eliminar presupuesto */
 #bg-dlg .bg-del-btn { margin-right: auto; color: var(--color-error); }
 #presupuestos-root .tx-col-act { white-space: nowrap; }
+
+/* ---------- F10.1 · Recurrentes ---------- */
+#movimientos-tabs .mv-bar { margin-bottom: var(--sp-4); }
+.rc-name { color: var(--color-text-primary); font-weight: var(--fw-medium); }
+.rc-table td { vertical-align: top; }
+.rc-table .cat-chip { margin-top: var(--sp-1); }
+#rc-dlg .field[hidden] { display: none; }
+#movimientos-tabs, #recurrentes-root, #recurrentes-root .fi-hist { min-width: 0; }
+#movimientos-tabs > .mv-bar { flex-wrap: wrap; row-gap: var(--sp-2); }
+#recurrentes-root .chart__head { flex-wrap: wrap; row-gap: var(--sp-2); }
+#recurrentes-root .table-wrap { position: relative; }
+
+/* ---------- F10.3 · Pendientes de recurrencias ---------- */
+#pendientes-root, #pendientes-root .fi-hist { min-width: 0; }
+#pendientes-root .chart__head { flex-wrap: wrap; row-gap: var(--sp-2); }
+#pendientes-root .table-wrap { position: relative; }
+.oc-actions { display: flex; gap: var(--sp-1); justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.oc-late { color: var(--color-warning); }
+.rc-tab-count { margin-left: var(--sp-1); min-width: 18px; height: 18px; font-size: 11px; }
+
+/* ---------- F10.4 · Sugerencias de recurrencias ---------- */
+.rc-sugs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.rc-sugs .btn[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-text-primary); }
+#rc-dlg .check[hidden] { display: none; }
+#rc-dlg .modal__body > *, #oc-dlg .modal__body > * { flex-shrink: 0; }
+
+/* ---------- F10.5 · Gestionar recurrencias ---------- */
+#rc-hist { width: min(820px, calc(100vw - 2 * var(--sp-4))); }
+#rc-hist .table-wrap { position: relative; max-height: 55vh; overflow: auto; }
+#rc-hist .modal__body > *, #rc-fin .modal__body > * { flex-shrink: 0; }
+.rc-hist-seg { flex-wrap: wrap; }
+.rc-pend .check[hidden] { display: none; }
+#recurrentes-root .oc-actions { justify-content: flex-end; }

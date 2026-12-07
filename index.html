@@ -10,7 +10,7 @@
   <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/dm-serif-display-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261207g">
   <link rel="manifest" href="manifest.json">
   <!-- Página privada (F3.2): se mantiene oculta hasta comprobar que hay una sesión válida -->
   <style>html.auth-pending body { visibility: hidden; }</style>
@@ -129,8 +129,14 @@
       </div>
 
       <div class="content" id="sec-movimientos" data-section="movimientos" hidden>
+        <!-- F10.1: pestañas Movimientos / Recurrentes; las pinta supabase/recurrentes-ui.js -->
+        <div id="movimientos-tabs"></div>
         <!-- F5.1: lo rellena supabase/movimientos-ui.js -->
         <div id="movimientos-root"></div>
+        <!-- F10.3: movimientos pendientes generados desde recurrencias; lo rellena supabase/pendientes-ui.js -->
+        <div id="pendientes-root" hidden></div>
+        <!-- F10.1: ingresos y gastos recurrentes (configuración); lo rellena supabase/recurrentes-ui.js -->
+        <div id="recurrentes-root" hidden></div>
       </div>
       <div class="content" id="sec-cuentas" data-section="cuentas" hidden>
         <!-- F4.3: vista general (patrimonio, tarjetas, distribución y evolución): la rellena supabase/overview-ui.js -->
@@ -221,10 +227,10 @@
   </dialog>
 </div>
 
-<script src="config.js"></script>
-<script src="supabase/supabase.js"></script>
-<script src="supabase/client.js"></script>
-<script src="supabase/auth.js"></script>
+<script src="config.js?v=20261207g"></script>
+<script src="supabase/supabase.js?v=20261207g"></script>
+<script src="supabase/client.js?v=20261207g"></script>
+<script src="supabase/auth.js?v=20261207g"></script>
 <script>
 /* Guardia de sesión (F3.2): sin sesión válida no se muestra nada y se redirige al acceso. */
 (function () {
@@ -236,7 +242,7 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });   // «atrás» tras cerrar sesión
 })();
 </script>
-<script src="states.js"></script>
+<script src="states.js?v=20261207g"></script>
 <script>
 (function () {
   var MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -421,35 +427,39 @@
   showSection(routeFromHash(), false);
 })();
 </script>
-<script src="supabase/diagnostico.js"></script>
-<script src="supabase/cuenta.js"></script>
-<script src="supabase/accounts.js"></script>
-<script src="supabase/categories.js"></script>
-<script src="supabase/movements.js"></script>
-<script src="supabase/interests.js"></script>
-<script src="supabase/intereses-ui.js"></script>
-<script src="supabase/interest-history.js"></script>
-<script src="supabase/historial-intereses-ui.js"></script>
-<script src="supabase/interest-estimate.js"></script>
-<script src="supabase/interest-auto.js"></script>
-<script src="supabase/estimacion-ui.js"></script>
-<script src="supabase/remuneration-summary.js"></script>
-<script src="supabase/remuneracion-ui.js"></script>
-<script src="supabase/overview.js"></script>
-<script src="supabase/overview-ui.js"></script>
-<script src="supabase/savings.js"></script>
-<script src="supabase/ahorros-ui.js"></script>
-<script src="supabase/goals.js"></script>
-<script src="supabase/objetivos-ui.js"></script>
-<script src="supabase/categorias-ui.js"></script>
-<script src="supabase/budgets.js"></script>
-<script src="supabase/budget-alerts.js"></script>
-<script src="supabase/budget-compare.js"></script>
-<script src="supabase/comparativa-ui.js"></script>
-<script src="supabase/presupuestos-ui.js"></script>
-<script src="supabase/ficha.js"></script>
-<script src="supabase/cuentas-ui.js"></script>
-<script src="supabase/transfers-ui.js"></script>
-<script src="supabase/movimientos-ui.js"></script>
+<script src="supabase/diagnostico.js?v=20261207g"></script>
+<script src="supabase/cuenta.js?v=20261207g"></script>
+<script src="supabase/accounts.js?v=20261207g"></script>
+<script src="supabase/categories.js?v=20261207g"></script>
+<script src="supabase/movements.js?v=20261207g"></script>
+<script src="supabase/interests.js?v=20261207g"></script>
+<script src="supabase/intereses-ui.js?v=20261207g"></script>
+<script src="supabase/interest-history.js?v=20261207g"></script>
+<script src="supabase/historial-intereses-ui.js?v=20261207g"></script>
+<script src="supabase/interest-estimate.js?v=20261207g"></script>
+<script src="supabase/interest-auto.js?v=20261207g"></script>
+<script src="supabase/estimacion-ui.js?v=20261207g"></script>
+<script src="supabase/remuneration-summary.js?v=20261207g"></script>
+<script src="supabase/remuneracion-ui.js?v=20261207g"></script>
+<script src="supabase/overview.js?v=20261207g"></script>
+<script src="supabase/overview-ui.js?v=20261207g"></script>
+<script src="supabase/savings.js?v=20261207g"></script>
+<script src="supabase/ahorros-ui.js?v=20261207g"></script>
+<script src="supabase/goals.js?v=20261207g"></script>
+<script src="supabase/objetivos-ui.js?v=20261207g"></script>
+<script src="supabase/categorias-ui.js?v=20261207g"></script>
+<script src="supabase/budgets.js?v=20261207g"></script>
+<script src="supabase/budget-alerts.js?v=20261207g"></script>
+<script src="supabase/budget-compare.js?v=20261207g"></script>
+<script src="supabase/comparativa-ui.js?v=20261207g"></script>
+<script src="supabase/presupuestos-ui.js?v=20261207g"></script>
+<script src="supabase/recurrences.js?v=20261207g"></script>
+<script src="supabase/recurring-occurrences.js?v=20261207g"></script>
+<script src="supabase/pendientes-ui.js?v=20261207g"></script>
+<script src="supabase/recurrentes-ui.js?v=20261207g"></script>
+<script src="supabase/ficha.js?v=20261207g"></script>
+<script src="supabase/cuentas-ui.js?v=20261207g"></script>
+<script src="supabase/transfers-ui.js?v=20261207g"></script>
+<script src="supabase/movimientos-ui.js?v=20261207g"></script>
 </body>
 </html>
