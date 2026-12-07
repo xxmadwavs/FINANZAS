@@ -982,6 +982,20 @@ body:has(.modal[open]:not(.modal--inline)) { overflow: hidden; }
 .topbar__title { font-size: var(--text-section); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar__tools { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
 
+/* Marca «Ni un Duro» (logo uróboros: ingresos y gastos en ciclo) */
+.brand { display: flex; align-items: center; gap: var(--sp-2); }
+.brand__mark { display: block; flex: none; width: 24px; height: 24px; }
+/* Cabecera del Dashboard (Inicio): logo + nombre; el periodo lo muestra el selector */
+.topbar__brand { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; flex: none; font-size: var(--text-section); }
+.topbar__brand[hidden], .topbar__title[hidden] { display: none; }
+.topbar__brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar__brand .brand__mark { width: 32px; height: 32px; }
+.topbar__brand:focus { outline: none; }
+@media (min-width: 861px) { .topbar__brand .brand__mark { display: none; } }   /* en escritorio el logo ya está en el menú lateral */
+.topbar__settings { width: 46px; height: 46px; padding: 0; }
+.topbar__settings[hidden] { display: none; }
+@media (min-width: 861px) { .topbar__settings { display: none; } }   /* en escritorio Ajustes ya está en el menú lateral */
+
 /* Selector de mes y año: anterior · mes actual (abre el panel) · siguiente */
 .period { position: relative; }
 .period__bar {
@@ -1073,18 +1087,21 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
   .slot--tall { min-height: 200px; }
   .bottom-nav .nav__item[aria-current="page"] { box-shadow: inset 0 2px 0 var(--color-accent); }   /* indicador de forma, no solo de color */
 }
-@media (max-width: 720px) {
-  /* Acción principal solo con icono (el nombre sigue en el botón para lectores de pantalla) */
+@media (max-width: 1180px) {
+  /* Botones de la cabecera solo con icono por debajo de ~1180 px: los textos no caben junto al título más largo (el nombre sigue en el botón para lectores de pantalla) */
   .topbar .btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .topbar #new-tx { width: 46px; padding: 0; }
 }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   /* Fila 1: título y acción · fila 2: selector de periodo a todo el ancho */
   .topbar__inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; }
   .topbar__tools { display: contents; }
-  .topbar__title { grid-column: 1; grid-row: 1; }
-  .topbar #new-tx { grid-column: 2; grid-row: 1; }
+  .topbar__inner:has(.topbar__settings:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .topbar__title, .topbar__brand { grid-column: 1; grid-row: 1; }
+  .topbar__settings { grid-column: 2; grid-row: 1; }
+  .topbar #new-tx { grid-column: -2; grid-row: 1; }
   .period { grid-column: 1 / -1; grid-row: 2; }
+  .topbar__brand .brand__mark { width: 28px; height: 28px; }
   .period__bar { display: flex; width: 100%; }
   .period__current { flex: 1; }
   .period__panel { width: 100%; }
@@ -1094,6 +1111,49 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .more-sheet .modal__body { padding-top: var(--sp-2); }
 .more-sheet .nav { gap: var(--sp-1); }
 .more-sheet .nav__item { min-height: 48px; font-size: var(--text-body); }
+
+/* Tarjetas principales del Dashboard (Inicio): 4 columnas en escritorio, 2 × 2 en tablet y móvil (como .grid--4 de F1) */
+@media (max-width: 1100px) { .layout > .kpi { grid-column: span 6; } }
+@media (max-width: 600px)  { .layout > .kpi { padding: var(--sp-4); } #inicio-kpis { gap: var(--sp-3); } }
+@media (max-width: 400px)  { .layout > .kpi { grid-column: span 12; } }   /* pantallas muy estrechas: una columna */
+
+/* Evolución del patrimonio (Inicio): reutiliza .chart, .ov-plot, .ov-guide, .ov-tip, .chart__line--compare y .chart-legend.
+   Periodo elegido: línea continua --chart-line · periodo anterior: discontinua --chart-compare (guía F1). */
+.wc { gap: var(--sp-4); }
+.wc .chart__head { row-gap: var(--sp-2); }
+.wc-sum { gap: var(--sp-1); }
+.wc-frame { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: var(--sp-2); row-gap: var(--sp-2); }
+.wc-y { position: relative; grid-column: 1; grid-row: 1; }
+.wc-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: var(--text-label); line-height: 1; color: var(--chart-axis); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wc-plot { grid-column: 2; grid-row: 1; outline-offset: 4px; border-radius: var(--radius-sm); }
+.wc-x { grid-column: 2; grid-row: 2; position: relative; height: 1.25em; font-size: var(--text-label); color: var(--chart-axis); font-variant-numeric: tabular-nums; }
+.wc-x span { position: absolute; top: 0; white-space: nowrap; }
+.chart__line.wc-cur, .chart__dot.wc-cur { stroke: var(--chart-line); }
+.chart__dot.wc-prev { stroke: var(--chart-compare); }
+.chart__dot.wc-dot { stroke-width: 8; }
+.wc-mark { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--color-surface); pointer-events: none; }
+.wc-mark--cur { background: var(--chart-line); }
+.wc-mark--prev { background: var(--chart-compare); }
+.wc-mark[hidden] { display: none; }
+.chart-legend__item.wc-key-cur::before { background: var(--chart-line); height: 2px; border-radius: 0; width: 16px; }
+.chart-legend__item.wc-key-prev::before { background: transparent; border-top: 2px dashed var(--chart-compare); height: 0; border-radius: 0; width: 16px; }
+.chart-legend__item.wc-key-none::before { visibility: hidden; }
+.wc .ov-tip { min-width: 210px; }
+.wc-notes { max-width: 72ch; }
+.wc-empty { border: 0; padding: var(--sp-8) var(--sp-4); }
+.wc-data summary { cursor: pointer; width: fit-content; font-size: var(--text-aux); color: var(--color-text-secondary); }
+.wc-data[open] summary { margin-bottom: var(--sp-3); }
+.wc-data .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wc-read { display: none; }
+@media (max-width: 600px) {
+  .wc-frame { grid-template-columns: 3.75rem minmax(0, 1fr); }
+  .wc-x-odd { display: none; }
+  .wc .ov-tip { display: none; }                       /* en móvil el valor del punto va en .wc-read, encima de la gráfica */
+  .wc-read { display: flex; flex-direction: column; gap: 2px; min-height: 4.5em; margin: 0; padding: var(--sp-2) var(--sp-3);
+    background: var(--color-surface-secondary); border-radius: var(--radius-md); }
+  .wc-read .chart-legend__item { justify-content: space-between; gap: var(--sp-3); }
+  .wc-read .meta { margin: auto 0; }
+}
 
 /* ===== 4) GUÍA DE ESTILO (solo para guia.html de muestra; borrar cuando haya pantallas reales) ===== */
 /* Estilos exclusivos de la guía de estilo (no forman parte de la app). */

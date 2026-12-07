@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080808">
   <meta name="color-scheme" content="dark">
-  <title>Inicio</title>
+  <title>Ni un Duro</title>
 
   <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/dm-serif-display-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 
-  <link rel="stylesheet" href="styles.css?v=20261207g">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css?v=20261207j">
   <link rel="manifest" href="manifest.json">
   <!-- Página privada (F3.2): se mantiene oculta hasta comprobar que hay una sesión válida -->
   <style>html.auth-pending body { visibility: hidden; }</style>
@@ -21,7 +23,7 @@
 
   <!-- Menú lateral fijo (escritorio) -->
   <aside class="sidebar" aria-label="Navegación principal">
-    <div class="sidebar__brand"><a class="wordmark" href="#inicio" data-home aria-label="Nombre pendiente, ir a Inicio">Nombre pendiente</a></div>
+    <div class="sidebar__brand"><a class="wordmark brand" href="#inicio" data-home aria-label="Ni un Duro, ir a Inicio"><img class="brand__mark" src="logo.svg" alt="" width="24" height="24">Ni un Duro</a></div>
     <nav class="nav" aria-label="Secciones">
       <a class="nav__item" href="#inicio" data-nav="inicio"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
       <a class="nav__item" href="#movimientos" data-nav="movimientos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
@@ -43,6 +45,8 @@
     <header class="topbar">
       <div class="topbar__inner">
         <h1 class="topbar__title" id="page-title">Inicio</h1>
+        <!-- Cabecera del Dashboard (Inicio): marca de la app. El periodo se muestra en el selector de la derecha -->
+        <h1 class="topbar__brand" id="home-brand" hidden><img class="brand__mark" src="logo.svg" alt="" width="32" height="32"><span>Ni un Duro</span></h1>
 
         <div class="topbar__tools">
           <!-- Selector de mes y año -->
@@ -65,6 +69,8 @@
           </div>
 
           <button type="button" class="btn btn--secondary" id="new-transfer"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-transfer"/></svg><span class="btn__label">Nueva transferencia</span></button>
+          <!-- Ajustes en la cabecera solo en móvil y en Inicio: en escritorio ya está en el menú lateral -->
+          <a class="btn btn--ghost btn--icon topbar__settings" id="home-settings" href="#ajustes" aria-label="Ajustes" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-settings"/></svg></a>
           <button type="button" class="btn btn--primary" id="new-tx"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-plus"/></svg><span class="btn__label">Nuevo movimiento</span></button>
         </div>
       </div>
@@ -78,31 +84,12 @@
       <!-- Cada sección tiene su propio espacio de contenido (data-section). Solo se muestra el de la ruta activa. -->
       <div class="content" id="sec-inicio" data-section="inicio">
 
-        <!-- Espacios reservados: muestran cómo se distribuyen las tarjetas -->
-        <div class="layout">
-        <section class="card slot col-3" aria-label="Indicador 1">
-          <span class="label">Indicador 1</span>
-          <span class="meta">Espacio reservado</span>
-        </section>
-        <section class="card slot col-3" aria-label="Indicador 2">
-          <span class="label">Indicador 2</span>
-          <span class="meta">Espacio reservado</span>
-        </section>
-        <section class="card slot col-3" aria-label="Indicador 3">
-          <span class="label">Indicador 3</span>
-          <span class="meta">Espacio reservado</span>
-        </section>
-        <section class="card slot col-3" aria-label="Indicador 4">
-          <span class="label">Indicador 4</span>
-          <span class="meta">Espacio reservado</span>
-        </section>
-        </div>
+        <!-- Tarjetas principales (Ingresos, Gastos, Ahorro del periodo y Patrimonio total): las rellena supabase/inicio-ui.js -->
+        <div class="layout" id="inicio-kpis" aria-label="Indicadores principales" role="region"></div>
 
         <div class="layout">
-        <section class="card slot slot--tall col-8" aria-label="Bloque principal">
-          <span class="label">Bloque principal</span>
-          <span class="meta">Espacio reservado · 8 columnas</span>
-        </section>
+        <!-- Evolución del patrimonio: la pinta supabase/patrimonio-ui.js con los datos que carga inicio-ui.js -->
+        <section class="card chart col-8 wc" id="inicio-worth" aria-labelledby="wc-t"></section>
         <section class="card slot slot--tall col-4" aria-label="Bloque lateral">
           <span class="label">Bloque lateral</span>
           <span class="meta">Espacio reservado · 4 columnas</span>
@@ -227,10 +214,10 @@
   </dialog>
 </div>
 
-<script src="config.js?v=20261207g"></script>
-<script src="supabase/supabase.js?v=20261207g"></script>
-<script src="supabase/client.js?v=20261207g"></script>
-<script src="supabase/auth.js?v=20261207g"></script>
+<script src="config.js?v=20261207j"></script>
+<script src="supabase/supabase.js?v=20261207j"></script>
+<script src="supabase/client.js?v=20261207j"></script>
+<script src="supabase/auth.js?v=20261207j"></script>
 <script>
 /* Guardia de sesión (F3.2): sin sesión válida no se muestra nada y se redirige al acceso. */
 (function () {
@@ -242,7 +229,7 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });   // «atrás» tras cerrar sesión
 })();
 </script>
-<script src="states.js?v=20261207g"></script>
+<script src="states.js?v=20261207j"></script>
 <script>
 (function () {
   var MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -376,12 +363,14 @@
     document.querySelectorAll('[data-section]').forEach(function (el) { el.hidden = el.dataset.section !== id; });
     if (SECONDARY.indexOf(id) > -1) moreBtn.setAttribute('aria-current', 'page'); else moreBtn.removeAttribute('aria-current');
     $('page-title').textContent = cfg.title;
-    document.title = cfg.title;
+    var home = id === 'inicio';   // cabecera del Dashboard: nombre de la app en lugar del título de sección
+    $('page-title').hidden = home; $('home-brand').hidden = !home; $('home-settings').hidden = !home;
+    document.title = home ? 'Ni un Duro' : cfg.title + ' · Ni un Duro';
     $('period').hidden = !cfg.period;
     if (!cfg.period) closePanel(false);
     if (id !== current) {
       window.scrollTo(0, 0);
-      if (moveFocus) { var t = $('page-title'); t.tabIndex = -1; t.focus({ preventScroll: true }); }
+      if (moveFocus) { var t = $(home ? 'home-brand' : 'page-title'); t.tabIndex = -1; t.focus({ preventScroll: true }); }
     }
     current = id;
     if (location.hash !== '#' + id || new URLSearchParams(location.search).get('periodo') !== state.year + '-' + pad(state.month + 1)) syncUrl(id);   // ruta desconocida o vacía → URL canónica
@@ -427,39 +416,43 @@
   showSection(routeFromHash(), false);
 })();
 </script>
-<script src="supabase/diagnostico.js?v=20261207g"></script>
-<script src="supabase/cuenta.js?v=20261207g"></script>
-<script src="supabase/accounts.js?v=20261207g"></script>
-<script src="supabase/categories.js?v=20261207g"></script>
-<script src="supabase/movements.js?v=20261207g"></script>
-<script src="supabase/interests.js?v=20261207g"></script>
-<script src="supabase/intereses-ui.js?v=20261207g"></script>
-<script src="supabase/interest-history.js?v=20261207g"></script>
-<script src="supabase/historial-intereses-ui.js?v=20261207g"></script>
-<script src="supabase/interest-estimate.js?v=20261207g"></script>
-<script src="supabase/interest-auto.js?v=20261207g"></script>
-<script src="supabase/estimacion-ui.js?v=20261207g"></script>
-<script src="supabase/remuneration-summary.js?v=20261207g"></script>
-<script src="supabase/remuneracion-ui.js?v=20261207g"></script>
-<script src="supabase/overview.js?v=20261207g"></script>
-<script src="supabase/overview-ui.js?v=20261207g"></script>
-<script src="supabase/savings.js?v=20261207g"></script>
-<script src="supabase/ahorros-ui.js?v=20261207g"></script>
-<script src="supabase/goals.js?v=20261207g"></script>
-<script src="supabase/objetivos-ui.js?v=20261207g"></script>
-<script src="supabase/categorias-ui.js?v=20261207g"></script>
-<script src="supabase/budgets.js?v=20261207g"></script>
-<script src="supabase/budget-alerts.js?v=20261207g"></script>
-<script src="supabase/budget-compare.js?v=20261207g"></script>
-<script src="supabase/comparativa-ui.js?v=20261207g"></script>
-<script src="supabase/presupuestos-ui.js?v=20261207g"></script>
-<script src="supabase/recurrences.js?v=20261207g"></script>
-<script src="supabase/recurring-occurrences.js?v=20261207g"></script>
-<script src="supabase/pendientes-ui.js?v=20261207g"></script>
-<script src="supabase/recurrentes-ui.js?v=20261207g"></script>
-<script src="supabase/ficha.js?v=20261207g"></script>
-<script src="supabase/cuentas-ui.js?v=20261207g"></script>
-<script src="supabase/transfers-ui.js?v=20261207g"></script>
-<script src="supabase/movimientos-ui.js?v=20261207g"></script>
+<script src="supabase/diagnostico.js?v=20261207j"></script>
+<script src="supabase/cuenta.js?v=20261207j"></script>
+<script src="supabase/accounts.js?v=20261207j"></script>
+<script src="supabase/categories.js?v=20261207j"></script>
+<script src="supabase/movements.js?v=20261207j"></script>
+<script src="supabase/interests.js?v=20261207j"></script>
+<script src="supabase/intereses-ui.js?v=20261207j"></script>
+<script src="supabase/interest-history.js?v=20261207j"></script>
+<script src="supabase/historial-intereses-ui.js?v=20261207j"></script>
+<script src="supabase/interest-estimate.js?v=20261207j"></script>
+<script src="supabase/interest-auto.js?v=20261207j"></script>
+<script src="supabase/estimacion-ui.js?v=20261207j"></script>
+<script src="supabase/remuneration-summary.js?v=20261207j"></script>
+<script src="supabase/remuneracion-ui.js?v=20261207j"></script>
+<script src="supabase/overview.js?v=20261207j"></script>
+<script src="supabase/overview-ui.js?v=20261207j"></script>
+<script src="supabase/savings.js?v=20261207j"></script>
+<script src="supabase/ahorros-ui.js?v=20261207j"></script>
+<script src="supabase/dashboard.js?v=20261207j"></script>
+<script src="supabase/worth-history.js?v=20261207j"></script>
+<script src="supabase/patrimonio-ui.js?v=20261207j"></script>
+<script src="supabase/inicio-ui.js?v=20261207j"></script>
+<script src="supabase/goals.js?v=20261207j"></script>
+<script src="supabase/objetivos-ui.js?v=20261207j"></script>
+<script src="supabase/categorias-ui.js?v=20261207j"></script>
+<script src="supabase/budgets.js?v=20261207j"></script>
+<script src="supabase/budget-alerts.js?v=20261207j"></script>
+<script src="supabase/budget-compare.js?v=20261207j"></script>
+<script src="supabase/comparativa-ui.js?v=20261207j"></script>
+<script src="supabase/presupuestos-ui.js?v=20261207j"></script>
+<script src="supabase/recurrences.js?v=20261207j"></script>
+<script src="supabase/recurring-occurrences.js?v=20261207j"></script>
+<script src="supabase/pendientes-ui.js?v=20261207j"></script>
+<script src="supabase/recurrentes-ui.js?v=20261207j"></script>
+<script src="supabase/ficha.js?v=20261207j"></script>
+<script src="supabase/cuentas-ui.js?v=20261207j"></script>
+<script src="supabase/transfers-ui.js?v=20261207j"></script>
+<script src="supabase/movimientos-ui.js?v=20261207j"></script>
 </body>
 </html>
