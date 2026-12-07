@@ -12,18 +12,27 @@
 
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261207o">
+  <link rel="stylesheet" href="styles.css?v=20261207p">
   <link rel="manifest" href="manifest.json">
   <!-- Página privada (F3.2): se mantiene oculta hasta comprobar que hay una sesión válida -->
   <style>html.auth-pending body { visibility: hidden; }</style>
   <script>document.documentElement.classList.add('auth-pending');</script>
 </head>
 <body>
+<!-- Logo «Ni un Duro» dentro de la página: no depende de cargar logo.svg (que sigue siendo el icono de la pestaña) -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false"><defs><linearGradient id="nud-g" gradientUnits="userSpaceOnUse" x1="56" y1="22" x2="8" y2="42">
+      <stop offset="0" stop-color="#A8C69A"/><stop offset=".42" stop-color="#C7AD85"/><stop offset=".62" stop-color="#C88796"/><stop offset="1" stop-color="#D88991"/>
+    </linearGradient><symbol id="nud-logo" viewBox="0 0 64 64"><path d="M26.76 12.7L26.97 11.82L27.65 11.52L28.34 11.24L29.05 10.99L29.77 10.76L30.5 10.57L31.25 10.4L32 10.26L32.76 10.15L33.53 10.07L34.31 10.02L35.09 9.99L35.88 10L36.67 10.04L37.46 10.12L38.25 10.22L39.03 10.35L39.82 10.51L40.6 10.71L41.38 10.94L42.15 11.19L42.91 11.48L43.66 11.8L44.41 12.14L45.14 12.52L45.86 12.93L46.56 13.36L47.25 13.82L47.92 14.31L48.58 14.83L49.22 15.37L49.83 15.94L50.43 16.54L51.01 17.15L51.56 17.79L52.09 18.45L52.59 19.13L53.07 19.84L53.52 20.56L53.94 21.3L54.34 22.05L54.71 22.82L55.05 23.61L55.36 24.41L55.64 25.22L55.89 26.04L56.11 26.88L56.29 27.72L56.45 28.56L56.57 29.42L56.66 30.28L56.71 31.14L56.74 32L56.73 32.86L56.69 33.73L56.61 34.59L56.51 35.44L56.37 36.3L56.21 37.15L56.01 37.99L55.79 38.82L55.54 39.65L55.26 40.46L54.95 41.27L54.61 42.07L54.25 42.85L53.85 43.62L53.43 44.37L52.99 45.12L52.52 45.84L52.02 46.55L51.5 47.24L50.96 47.91L50.39 48.56L49.8 49.19L49.19 49.8L48.56 50.39L47.91 50.96L47.24 51.5L46.55 52.02L45.84 52.52L45.12 52.99L44.38 53.43L43.62 53.85L42.85 54.25L42.07 54.61L41.27 54.95L40.46 55.26L39.65 55.54L38.82 55.79L37.99 56.01L37.15 56.21L36.3 56.37L35.44 56.51L34.59 56.61L33.73 56.69L32.86 56.73L32 56.75L31.14 56.73L30.27 56.69L29.41 56.61L28.56 56.51L27.7 56.37L26.85 56.21L26.01 56.01L25.18 55.79L24.35 55.54L23.54 55.26L22.73 54.95L21.93 54.61L21.15 54.25L20.38 53.85L19.62 53.43L18.88 52.99L18.16 52.52L17.45 52.02L16.76 51.5L16.09 50.96L15.44 50.39L14.81 49.8L14.2 49.19L13.61 48.56L13.04 47.91L12.5 47.24L11.98 46.55L11.48 45.84L11.01 45.12L10.57 44.38L10.15 43.62L9.75 42.85L9.39 42.07L9.05 41.27L8.74 40.46L8.46 39.65L8.21 38.82L7.99 37.99L7.79 37.15L7.63 36.3L7.49 35.44L7.39 34.59L7.31 33.73L7.27 32.86L7.25 32L7.27 31.14L7.31 30.27L7.39 29.41L7.49 28.56L7.63 27.7L7.79 26.85L7.99 26.01L8.21 25.18L8.46 24.35L8.74 23.54L9.05 22.73L9.39 21.93L9.75 21.15L10.15 20.38L10.57 19.62L11.01 18.88L11.48 18.16L11.98 17.45L12.5 16.76L13.04 16.09L13.61 15.44L14.2 14.81L14.81 14.2L21.41 21.03L21.03 21.41L20.67 21.8L20.32 22.2L19.98 22.61L19.66 23.04L19.36 23.47L19.07 23.92L18.79 24.38L18.54 24.84L18.29 25.31L18.07 25.8L17.86 26.29L17.67 26.78L17.5 27.29L17.34 27.8L17.2 28.31L17.08 28.83L16.98 29.35L16.9 29.88L16.83 30.41L16.79 30.94L16.76 31.47L16.75 32L16.76 32.53L16.79 33.06L16.83 33.59L16.9 34.12L16.98 34.65L17.08 35.17L17.2 35.69L17.34 36.2L17.5 36.71L17.67 37.22L17.86 37.71L18.07 38.2L18.29 38.69L18.54 39.16L18.79 39.63L19.07 40.08L19.36 40.53L19.66 40.96L19.98 41.39L20.32 41.8L20.67 42.2L21.03 42.59L21.41 42.97L21.8 43.33L22.2 43.68L22.61 44.02L23.04 44.34L23.47 44.64L23.92 44.93L24.38 45.21L24.84 45.46L25.31 45.71L25.8 45.93L26.29 46.14L26.78 46.33L27.29 46.5L27.8 46.66L28.31 46.8L28.83 46.92L29.35 47.02L29.88 47.1L30.41 47.17L30.94 47.21L31.47 47.24L32 47.25L32.53 47.24L33.06 47.21L33.59 47.17L34.12 47.1L34.65 47.02L35.17 46.92L35.69 46.8L36.2 46.66L36.71 46.5L37.22 46.33L37.71 46.14L38.2 45.93L38.69 45.71L39.16 45.46L39.63 45.21L40.08 44.93L40.53 44.64L40.96 44.34L41.39 44.02L41.8 43.68L42.2 43.33L42.59 42.97L42.97 42.59L43.33 42.2L43.68 41.8L44.02 41.39L44.34 40.96L44.64 40.53L44.93 40.08L45.21 39.63L45.46 39.16L45.71 38.69L45.93 38.2L46.14 37.71L46.33 37.22L46.5 36.71L46.66 36.2L46.8 35.69L46.92 35.17L47.02 34.65L47.1 34.12L47.17 33.59L47.21 33.06L47.25 32.53L47.26 32L47.26 31.47L47.25 30.93L47.21 30.4L47.16 29.87L47.1 29.34L47.02 28.81L46.92 28.28L46.81 27.75L46.68 27.23L46.54 26.71L46.38 26.19L46.2 25.68L46.01 25.17L45.8 24.66L45.57 24.16L45.33 23.67L45.08 23.18L44.8 22.7L44.52 22.22L44.21 21.75L43.89 21.29L43.56 20.84L43.21 20.4L42.84 19.96L42.46 19.53L42.06 19.12L41.65 18.71L41.23 18.32L40.79 17.93L40.34 17.56L39.87 17.2L39.39 16.86L38.89 16.52L38.38 16.2L37.86 15.9L37.33 15.61L36.78 15.33L36.22 15.07L35.65 14.83L35.07 14.6L34.47 14.4L33.87 14.2L33.26 14.03L32.63 13.88L32 13.74L31.36 13.63L30.71 13.53L30.05 13.46L29.39 13.4L28.71 13.37L28.04 13.36L27.36 13.37Z" fill="url(#nud-g)"/>
+  <g transform="translate(23.23 14.02) rotate(334)">
+    <path d="M-9 -4.4 C-4.5 -5.6 1 -7.6 5.8 -5.8 C9.6 -4.3 11.2 -2 11 -0.9 L3.4 -0.2 L10.8 1.6 C10 4.2 7.2 6.6 2.6 6.6 C-2.4 6.6 -5.6 5.3 -9 4.4 Z" fill="#C88796"/>
+    <circle cx="3.6" cy="-2.6" r="1.35" fill="#080808"/>
+  </g></symbol></defs></svg>
+
 <div class="app app--shell">
 
   <!-- Menú lateral fijo (escritorio) -->
   <aside class="sidebar" aria-label="Navegación principal">
-    <div class="sidebar__brand"><a class="wordmark brand" href="#inicio" data-home aria-label="Ni un Duro, ir a Inicio"><img class="brand__mark" src="logo.svg" alt="" width="24" height="24">Ni un Duro</a></div>
+    <div class="sidebar__brand"><a class="wordmark brand" href="#inicio" data-home aria-label="Ni un Duro, ir a Inicio"><svg class="brand__mark" aria-hidden="true" focusable="false"><use href="#nud-logo"/></svg>Ni un Duro</a></div>
     <nav class="nav" aria-label="Secciones">
       <a class="nav__item" href="#inicio" data-nav="inicio"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-home"/></svg>Inicio</a>
       <a class="nav__item" href="#movimientos" data-nav="movimientos"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-movements"/></svg>Movimientos</a>
@@ -46,7 +55,7 @@
       <div class="topbar__inner">
         <h1 class="topbar__title" id="page-title">Inicio</h1>
         <!-- Cabecera del Dashboard (Inicio): marca de la app. El periodo se muestra en el selector de la derecha -->
-        <h1 class="topbar__brand" id="home-brand" hidden><img class="brand__mark" src="logo.svg" alt="" width="32" height="32"><span>Ni un Duro</span></h1>
+        <h1 class="topbar__brand" id="home-brand" hidden><svg class="brand__mark" aria-hidden="true" focusable="false"><use href="#nud-logo"/></svg><span>Ni un Duro</span></h1>
 
         <div class="topbar__tools">
           <!-- Inicio: selector de periodo del resumen (mes, año o personalizado); lo monta supabase/periodo-ui.js -->
@@ -208,10 +217,10 @@
   </dialog>
 </div>
 
-<script src="config.js?v=20261207o"></script>
-<script src="supabase/supabase.js?v=20261207o"></script>
-<script src="supabase/client.js?v=20261207o"></script>
-<script src="supabase/auth.js?v=20261207o"></script>
+<script src="config.js?v=20261207p"></script>
+<script src="supabase/supabase.js?v=20261207p"></script>
+<script src="supabase/client.js?v=20261207p"></script>
+<script src="supabase/auth.js?v=20261207p"></script>
 <script>
 /* Guardia de sesión (F3.2): sin sesión válida no se muestra nada y se redirige al acceso. */
 (function () {
@@ -223,7 +232,7 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });   // «atrás» tras cerrar sesión
 })();
 </script>
-<script src="states.js?v=20261207o"></script>
+<script src="states.js?v=20261207p"></script>
 <script>
 (function () {
   var MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -411,49 +420,49 @@
   showSection(routeFromHash(), false);
 })();
 </script>
-<script src="supabase/diagnostico.js?v=20261207o"></script>
-<script src="supabase/cuenta.js?v=20261207o"></script>
-<script src="supabase/accounts.js?v=20261207o"></script>
-<script src="supabase/categories.js?v=20261207o"></script>
-<script src="supabase/movements.js?v=20261207o"></script>
-<script src="supabase/interests.js?v=20261207o"></script>
-<script src="supabase/intereses-ui.js?v=20261207o"></script>
-<script src="supabase/interest-history.js?v=20261207o"></script>
-<script src="supabase/historial-intereses-ui.js?v=20261207o"></script>
-<script src="supabase/interest-estimate.js?v=20261207o"></script>
-<script src="supabase/interest-auto.js?v=20261207o"></script>
-<script src="supabase/estimacion-ui.js?v=20261207o"></script>
-<script src="supabase/remuneration-summary.js?v=20261207o"></script>
-<script src="supabase/remuneracion-ui.js?v=20261207o"></script>
-<script src="supabase/overview.js?v=20261207o"></script>
-<script src="supabase/overview-ui.js?v=20261207o"></script>
-<script src="supabase/savings.js?v=20261207o"></script>
-<script src="supabase/ahorros-ui.js?v=20261207o"></script>
-<script src="supabase/dashboard.js?v=20261207o"></script>
-<script src="supabase/worth-history.js?v=20261207o"></script>
-<script src="supabase/patrimonio-ui.js?v=20261207o"></script>
-<script src="supabase/resumen-cuentas-ui.js?v=20261207o"></script>
-<script src="supabase/ultimos-movimientos-ui.js?v=20261207o"></script>
-<script src="supabase/resumen-ahorros-ui.js?v=20261207o"></script>
-<script src="supabase/resumen-presupuestos-ui.js?v=20261207o"></script>
-<script src="supabase/dash-period.js?v=20261207o"></script>
-<script src="supabase/periodo-ui.js?v=20261207o"></script>
-<script src="supabase/inicio-ui.js?v=20261207o"></script>
-<script src="supabase/goals.js?v=20261207o"></script>
-<script src="supabase/objetivos-ui.js?v=20261207o"></script>
-<script src="supabase/categorias-ui.js?v=20261207o"></script>
-<script src="supabase/budgets.js?v=20261207o"></script>
-<script src="supabase/budget-alerts.js?v=20261207o"></script>
-<script src="supabase/budget-compare.js?v=20261207o"></script>
-<script src="supabase/comparativa-ui.js?v=20261207o"></script>
-<script src="supabase/presupuestos-ui.js?v=20261207o"></script>
-<script src="supabase/recurrences.js?v=20261207o"></script>
-<script src="supabase/recurring-occurrences.js?v=20261207o"></script>
-<script src="supabase/pendientes-ui.js?v=20261207o"></script>
-<script src="supabase/recurrentes-ui.js?v=20261207o"></script>
-<script src="supabase/ficha.js?v=20261207o"></script>
-<script src="supabase/cuentas-ui.js?v=20261207o"></script>
-<script src="supabase/transfers-ui.js?v=20261207o"></script>
-<script src="supabase/movimientos-ui.js?v=20261207o"></script>
+<script src="supabase/diagnostico.js?v=20261207p"></script>
+<script src="supabase/cuenta.js?v=20261207p"></script>
+<script src="supabase/accounts.js?v=20261207p"></script>
+<script src="supabase/categories.js?v=20261207p"></script>
+<script src="supabase/movements.js?v=20261207p"></script>
+<script src="supabase/interests.js?v=20261207p"></script>
+<script src="supabase/intereses-ui.js?v=20261207p"></script>
+<script src="supabase/interest-history.js?v=20261207p"></script>
+<script src="supabase/historial-intereses-ui.js?v=20261207p"></script>
+<script src="supabase/interest-estimate.js?v=20261207p"></script>
+<script src="supabase/interest-auto.js?v=20261207p"></script>
+<script src="supabase/estimacion-ui.js?v=20261207p"></script>
+<script src="supabase/remuneration-summary.js?v=20261207p"></script>
+<script src="supabase/remuneracion-ui.js?v=20261207p"></script>
+<script src="supabase/overview.js?v=20261207p"></script>
+<script src="supabase/overview-ui.js?v=20261207p"></script>
+<script src="supabase/savings.js?v=20261207p"></script>
+<script src="supabase/ahorros-ui.js?v=20261207p"></script>
+<script src="supabase/dashboard.js?v=20261207p"></script>
+<script src="supabase/worth-history.js?v=20261207p"></script>
+<script src="supabase/patrimonio-ui.js?v=20261207p"></script>
+<script src="supabase/resumen-cuentas-ui.js?v=20261207p"></script>
+<script src="supabase/ultimos-movimientos-ui.js?v=20261207p"></script>
+<script src="supabase/resumen-ahorros-ui.js?v=20261207p"></script>
+<script src="supabase/resumen-presupuestos-ui.js?v=20261207p"></script>
+<script src="supabase/dash-period.js?v=20261207p"></script>
+<script src="supabase/periodo-ui.js?v=20261207p"></script>
+<script src="supabase/inicio-ui.js?v=20261207p"></script>
+<script src="supabase/goals.js?v=20261207p"></script>
+<script src="supabase/objetivos-ui.js?v=20261207p"></script>
+<script src="supabase/categorias-ui.js?v=20261207p"></script>
+<script src="supabase/budgets.js?v=20261207p"></script>
+<script src="supabase/budget-alerts.js?v=20261207p"></script>
+<script src="supabase/budget-compare.js?v=20261207p"></script>
+<script src="supabase/comparativa-ui.js?v=20261207p"></script>
+<script src="supabase/presupuestos-ui.js?v=20261207p"></script>
+<script src="supabase/recurrences.js?v=20261207p"></script>
+<script src="supabase/recurring-occurrences.js?v=20261207p"></script>
+<script src="supabase/pendientes-ui.js?v=20261207p"></script>
+<script src="supabase/recurrentes-ui.js?v=20261207p"></script>
+<script src="supabase/ficha.js?v=20261207p"></script>
+<script src="supabase/cuentas-ui.js?v=20261207p"></script>
+<script src="supabase/transfers-ui.js?v=20261207p"></script>
+<script src="supabase/movimientos-ui.js?v=20261207p"></script>
 </body>
 </html>
