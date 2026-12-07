@@ -1367,3 +1367,34 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .bg-a-row .check { flex: 1; }
 .bg-a-pct { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .bg-a-pct .input { width: 4.5em; text-align: right; }
+
+/* ---------- F9.4 · Comparativa de presupuestos ---------- */
+.bc-key-bud { --s: var(--chart-compare); } .bc-key-spent { --s: var(--chart-expense); } .bc-key-over { --s: var(--color-warning); }
+.chart-legend__item.bc-key-dash::before { background: transparent; border-top: 2px dashed var(--s); height: 0; border-radius: 0; }
+.chart__bar.bc-bud { fill: var(--chart-compare); fill-opacity: 0.55; }
+.chart__bar.bc-spent { fill: var(--chart-expense); }
+.chart__bar.bc-spent--over { fill: var(--color-warning); }
+.bc-line { stroke: var(--chart-expense); }
+.bc-dot { fill: var(--chart-expense); stroke: var(--color-surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.bc-table th[scope="row"] { font-weight: var(--fw-regular); color: var(--color-text-primary); text-align: left; }
+.bc-table tfoot th, .bc-table tfoot td { border-top: var(--bw) solid var(--color-border); padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+.bc-table tfoot th { font-weight: var(--fw-medium); }
+.bc-over { color: var(--color-error); }
+.bc-var { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bc-var--up { color: var(--color-expense); } .bc-var--down { color: var(--color-income); }
+.bc-tools, .bc-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.bc-tools { max-width: 640px; }
+.bc-stats { gap: var(--sp-3); }
+.bc-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.bc-big { font-size: var(--text-body); color: var(--color-text-primary); font-weight: var(--fw-medium); }
+.bc-hchart { display: flex; flex-direction: column; gap: var(--sp-3); }
+.bc-hrow { display: grid; grid-template-columns: minmax(90px, 30%) 1fr; gap: var(--sp-3); align-items: center; }
+.bc-hname { font-size: var(--text-secondary); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.bc-hbars { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bc-hbar { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.bc-hbar > span:first-child { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--s); flex: none; }
+.bc-hval { font-size: var(--text-label); color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bc-pair { align-items: start; }
+@media (max-width: 900px) { .bc-pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .bc-tools, .bc-pick { grid-template-columns: minmax(0, 1fr); } .bc-hrow { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); } }
+.bc-table tbody th, .bc-table tfoot th { text-transform: none; letter-spacing: normal; font-size: var(--text-secondary); }
