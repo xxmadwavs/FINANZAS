@@ -205,18 +205,10 @@
   }
 
   /* ---------- Carga (solo lectura) ---------- */
-  function loadCalcIds() {
-    return Promise.resolve().then(function () {
-      return window.Supa.client.from('interest_payments').select('movement_id').eq('origin', 'calculado').limit(5000);
-    }).then(function (r) {
-      if (r.error) return { ok: /interest_payments|PGRST205|42P01/.test(String(r.error.code) + r.error.message) ? true : false, ids: {} };   // sin tabla de intereses: no hay calculados
-      var ids = {}; (r.data || []).forEach(function (x) { ids[x.movement_id] = true; }); return { ok: true, ids: ids };
-    }).catch(function () { return { ok: false, ids: {} }; });
-  }
   function load(soft) {
     var my = ++st.seq;
     if (!soft || !st.loaded) UI.show(SEC, 'loading', { label: 'Cargando ahorros…' });
-    return Promise.all([A.list(), M.load(null, null, { all: true }), loadCalcIds()]).then(function (r) {
+    return Promise.all([A.list(), M.load(null, null, { all: true }), S.loadCalculatedIds()]).then(function (r) {
       if (my !== st.seq) return;
       var bad = !r[0].ok ? r[0] : !r[1].ok ? r[1] : null;
       if (bad) {

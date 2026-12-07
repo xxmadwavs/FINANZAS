@@ -94,7 +94,18 @@
     return { from: null, to: null };
   }
 
-  var api = { reason: reason, total: total, between: between, firstMonth: firstMonth, byMonth: byMonth, byYear: byYear, periodRange: periodRange, shiftMonth: shiftMonth, monthEnd: monthEnd };
+  /* Ids de los movimientos que son abonos de intereses «calculados» por la web (interest_payments.origin = 'calculado'): { ok, ids }.
+     Única consulta de datos de este módulo; la usan Ahorros e Inicio. Sin la tabla de intereses no hay calculados (ok, ids vacío). Nunca lanza. */
+  function loadCalculatedIds() {
+    return Promise.resolve().then(function () {
+      return global.Supa.client.from('interest_payments').select('movement_id').eq('origin', 'calculado').limit(5000);
+    }).then(function (r) {
+      if (r.error) return { ok: /interest_payments|PGRST205|42P01/.test(String(r.error.code) + r.error.message) ? true : false, ids: {} };
+      var ids = {}; (r.data || []).forEach(function (x) { ids[x.movement_id] = true; }); return { ok: true, ids: ids };
+    }).catch(function () { return { ok: false, ids: {} }; });
+  }
+
+  var api = { loadCalculatedIds: loadCalculatedIds, reason: reason, total: total, between: between, firstMonth: firstMonth, byMonth: byMonth, byYear: byYear, periodRange: periodRange, shiftMonth: shiftMonth, monthEnd: monthEnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.Savings = api;
 })(typeof window !== 'undefined' ? window : globalThis);
