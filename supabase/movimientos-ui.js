@@ -239,7 +239,8 @@
   function catPreview() {
     var host = $('mv-cat-prev'); if (!host) return;
     var c = catById($('mv-cat').value);
-    host.innerHTML = c ? catChip(c.id, c.name) + (window.Categories && !Categories.fits(c, form.type) ? ' <span class="badge badge--warning">Del otro grupo</span>' : '') : '';
+    host.innerHTML = c ? catChip(c.id, c.name) + (window.Categories && !Categories.fits(c, form.type) ? ' <span class="badge badge--warning">Del otro grupo</span>' : '') +
+      (c.is_archived ? ' <span class="badge badge--secondary">Archivada</span>' : '') : '';
   }
   function options(list, placeholder) {
     return (placeholder ? '<option value="">' + esc(placeholder) + '</option>' : '') + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('');
@@ -266,7 +267,7 @@
     $('mv-acc-label').textContent = t === 'ingreso' ? 'Cuenta de destino' : 'Cuenta de pago';
     $('mv-notes-field').hidden = false;
     $('mv-date').max = t === 'gasto' ? '' : today();   // solo el gasto admite fecha futura
-    var cats = M.categoryOptions(data.categories, t), keep = $('mv-cat').value;
+    var cats = M.categoryOptions(window.Categories ? Categories.active(data.categories) : data.categories, t), keep = $('mv-cat').value;   // F8.2: sin archivadas
     $('mv-cat').innerHTML = options(cats, 'Sin categoría');
     $('mv-cat').value = cats.some(function (c) { return c.id === keep; }) ? keep : '';
     catPreview();
@@ -304,7 +305,7 @@
       $('mv-amount').value = Accounts.toInput(row.amount); $('mv-desc').value = row.description; $('mv-date').value = row.date; $('mv-notes').value = row.notes || '';
       if (row.categoryId && !Array.prototype.some.call($('mv-cat').options, function (o) { return o.value === row.categoryId; })) {
         var old = catById(row.categoryId);   // movimiento antiguo con categoría del otro grupo: se conserva tal cual mientras no la cambies
-        if (old) $('mv-cat').insertAdjacentHTML('beforeend', '<option value="' + esc(old.id) + '">' + esc(old.name) + ' (del otro grupo)</option>');
+        if (old) $('mv-cat').insertAdjacentHTML('beforeend', '<option value="' + esc(old.id) + '">' + esc(old.name) + (old.is_archived ? ' (archivada)' : ' (del otro grupo)') + '</option>');
       }
       if (row.categoryId) $('mv-cat').value = row.categoryId;
       catPreview();
