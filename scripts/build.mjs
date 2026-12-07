@@ -6,6 +6,7 @@
 import { readFileSync, existsSync, rmSync, mkdirSync, cpSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -13,8 +14,8 @@ const strict = args.includes('--strict');
 const out = join(root, (args.find(a => a.startsWith('--out=')) || '--out=dist').slice(6));
 
 // Solo esto se publica (nada de informes, scripts, pruebas ni .env)
-const PUBLIC = ['index.html', 'guia.html', 'acceso.html', 'error.html', 'styles.css', 'states.js', 'sprite.svg', 'manifest.json',
-  'fonts', 'supabase', 'LICENSE-Lucide.txt', 'LICENSE-Supabase.txt'];
+const PUBLIC = ['index.html', 'guia.html', 'acceso.html', 'error.html', 'styles.css', 'states.js', 'sprite.svg', 'logo.svg',
+  'manifest.webmanifest', 'sw.js', 'sw-registro.js', 'fonts', 'icons', 'supabase', 'LICENSE-Lucide.txt', 'LICENSE-Supabase.txt'];
 
 function readEnvFile() {
   const p = join(root, '.env'), env = {};
@@ -58,6 +59,20 @@ if (!url && !key) {
   if (kind === 'secreta') fail('La clave es SECRETA (service_role / sb_secret_). No se publica. Usa la clave pública (publishable o anon).');
   if (kind === 'desconocida') fail('No reconozco la clave. Debe ser la «publishable» (sb_publishable_…) o la «anon» (JWT con role anon).');
   config = { url, key };
+}
+
+// Service Worker: su VERSION debe ser la misma que el ?v= de index.html, y todo lo que precarga debe existir
+{
+  const sw = createRequire(import.meta.url)(join(root, 'sw.js'));
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  const used = [...html.matchAll(/(?:src|href)="([^"?#]+)\?v=([^"]+)"/g)];
+  const otras = [...new Set(used.map(m => m[2]).filter(v => v !== sw.VERSION))];
+  if (otras.length) fail(`sw.js tiene VERSION ${sw.VERSION} pero index.html usa ?v=${otras.join(', ')}. Cambia las dos a la vez.`);
+  const pre = new Set(sw.VERSIONED.map(f => f.split('?')[0]));
+  const sinPrecarga = [...new Set(used.map(m => m[1]))].filter(f => f !== 'config.js' && !pre.has(f));   // config.js se pide siempre a la red (está en SHELL)
+  if (sinPrecarga.length) fail('Faltan en la precarga de sw.js (VERSIONED): ' + sinPrecarga.join(', '));
+  const faltan = sw.SHELL.concat([...pre]).filter(f => f !== './' && f !== 'config.js' && !existsSync(join(root, f)));
+  if (faltan.length) fail('sw.js precarga archivos que no existen: ' + faltan.join(', '));
 }
 
 rmSync(out, { recursive: true, force: true });
