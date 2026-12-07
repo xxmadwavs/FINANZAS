@@ -57,3 +57,40 @@ test('cada movimiento del historial lleva el identificador de su categoría', ()
   assert.deepEqual([g.categoryId, g.category], ['a', 'Alimentación']);
   assert.equal(items.find(x => x.type === 'transferencia').category, null);
 });
+
+/* ---------- F8.2 · Gestión ---------- */
+const mine = [
+  { id: 'a', name: 'Alimentación', kind: 'gasto', icon: 'cat-food', color: 'gold' },
+  { id: 't', name: 'Tiempo libre', kind: 'gasto', icon: 'cat-music', color: 'green', is_archived: true },
+  { id: 'i', name: 'Intereses bancarios', kind: 'ingreso', icon: 'cat-interest', color: 'gold' },
+  { id: 'o', name: 'Otros', kind: 'gasto', icon: 'cat-other', color: 'gray' }];
+const ok = (o = {}) => ({ name: 'Mascotas', kind: 'gasto', icon: 'cat-pet', color: 'rose', ...o });
+
+test('crear: nombre obligatorio, sin duplicados en el grupo (también archivadas), icono y color de la lista', () => {
+  assert.ok(C.validate(ok(), mine).ok);
+  assert.equal(C.validate(ok({ name: '  Gastos   de   casa ' }), mine).values.name, 'Gastos de casa');
+  assert.ok(C.validate(ok({ name: '   ' }), mine).errors.name);
+  assert.match(C.validate(ok({ name: 'alimentacion' }), mine).errors.name, /Alimentación/);
+  assert.match(C.validate(ok({ name: 'TIEMPO LIBRE' }), mine).errors.name, /archivada: puedes restaurarla/);
+  assert.ok(C.validate(ok({ name: 'Otros', kind: 'ingreso' }), mine).ok, 'el mismo nombre sí en el otro grupo');
+  assert.ok(C.validate(ok({ icon: 'i-home' }), mine).errors.icon);
+  assert.ok(C.validate(ok({ color: '#ff0000' }), mine).errors.color);
+  assert.ok(C.validate(ok({ kind: 'transferencia' }), mine).errors.kind);
+});
+test('editar: el grupo no cambia; renombrar sin chocar consigo misma; «Intereses bancarios» solo icono y color', () => {
+  const ed = C.validate({ name: 'Comida', kind: 'ingreso', icon: 'cat-food', color: 'rose' }, mine, mine[0]);
+  assert.ok(ed.ok); assert.equal(ed.values.kind, 'gasto', 'se ignora el intento de cambiar de grupo');
+  assert.ok(C.validate({ name: 'alimentación', icon: 'cat-food', color: 'gold' }, mine, mine[0]).ok, 'cambiar solo mayúsculas o tildes de sí misma');
+  assert.ok(C.validate({ name: 'Intereses', icon: 'cat-interest', color: 'gold' }, mine, mine[2]).errors.name);
+  assert.ok(C.validate({ name: 'Intereses bancarios', icon: 'cat-coins', color: 'green' }, mine, mine[2]).ok);
+  assert.equal(C.isProtected(mine[2]), true); assert.equal(C.isProtected({ name: 'Intereses bancarios', kind: 'gasto' }), false);
+});
+test('archivadas: fuera de los formularios de movimientos nuevos; el historial conserva el nombre', () => {
+  assert.deepEqual(plain(M.categoryOptions(C.active(mine), 'gasto').map(c => c.id)), ['a', 'o']);
+  const items = M.build([{ account_id: 'x', occurred_on: '2026-10-01', kind: 'gasto', signed_amount: -25, status: 'confirmado', category_id: 't', source: 'movement', source_id: 'm1' }], mine, [{ id: 'x', name: 'Principal' }]);
+  assert.deepEqual([items[0].category, items[0].categoryId], ['Tiempo libre', 't']);
+});
+test('cada icono que se puede elegir existe en el sprite', () => {
+  assert.equal(C.ICONS.length, 40);
+  for (const [id] of C.ICONS) assert.ok(sprite.includes('id="' + id + '"'), 'falta ' + id);
+});
