@@ -166,7 +166,7 @@
     return { ok: !mism.length, mismatches: mism, accounts: Object.keys(app).length };
   }
 
-  var api = { ORIGIN_PAID: ORIGIN_PAID, ORIGIN_CALC: ORIGIN_CALC, periods: periods, lastMonths: lastMonths, monthEnd: monthEnd, applicable: applicable,
+  var api = { ORIGIN_PAID: ORIGIN_PAID, ORIGIN_CALC: ORIGIN_CALC, periods: periods, inputFor: inputFor, lastMonths: lastMonths, monthEnd: monthEnd, applicable: applicable,
     configured: configured, rateHistory: rateHistory, rateSeries: rateSeries, estimates: estimates, monthlyEstimates: monthlyEstimates,
     received: received, pendingCalculated: pendingCalculated, pair: pair, pairTotals: pairTotals, crossCheck: crossCheck, sum: sum };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

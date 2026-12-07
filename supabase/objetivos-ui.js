@@ -424,6 +424,11 @@
   document.addEventListener('accountschange', function () { if (App.section() === SEC && tab() === 'objetivos') load(); });
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC) { renderTabs(); if (tab() === 'objetivos') load(); } });
 
+  /* Acceso desde otras secciones (Inicio): abre el detalle de un objetivo, cargando los objetivos si aún no se han cargado.
+     Si un objetivo cambia con el detalle abierto fuera de Ahorros, se recarga para que el detalle esté al día. */
+  window.GoalsUI = { openDetail: function (id) { return (st.loaded ? Promise.resolve() : load()).then(function () { openDetail(id); }); } };
+  document.addEventListener('goalschange', function () { if (App.section() !== SEC && st.detail) load(); });
+
   renderTabs();
   var go = window.Auth ? window.Auth.guard() : Promise.resolve({ ok: false });
   go.then(function (r) { if (r.ok && App.section() === SEC && tab() === 'objetivos') load(); });

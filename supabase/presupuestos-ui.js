@@ -392,6 +392,11 @@
   document.addEventListener('budgetalertschange', function (e) { if (App.section() === SEC && st.loaded) { (e.detail.fresh || []).forEach(function (a) { st.fresh[a.id] = true; }); loadLog(true); } });
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC) load(true); else st.fresh = {}; });
   ['movementschange', 'categorieschange', 'accountschange'].forEach(function (ev) { document.addEventListener(ev, function () { if (App.section() === SEC) load(true); }); });
+  // Acceso desde Inicio: abre la sección y, con los datos cargados, el formulario «Nuevo presupuesto»
+  window.BudgetsUI = { create: function () {
+    if (window.App) App.go(SEC);
+    return Promise.resolve(st.loaded ? null : load(true)).then(function () { open(null); });
+  } };
   var go = window.Auth ? window.Auth.guard() : Promise.resolve({ ok: false });
   go.then(function (r) { if (r.ok && window.App && App.section() === SEC && !st.seq) load(); });
 })();

@@ -1,7 +1,7 @@
 /* Gráfica «Evolución del patrimonio» (Inicio, bloque principal). Interfaz; el cálculo está en window.WorthHistory.
    · Los datos (cuentas + histórico de saldos de Supabase) los carga inicio-ui.js y llegan con WorthChartUI.update(): aquí no hay consultas.
-   · Vista Mes (cierre de cada día del mes elegido frente al mes anterior) o Año (cierre de cada mes frente al año anterior).
-     La vista se guarda en App.filters('inicio', 'evolucion').
+   · El periodo es el del Dashboard (DashPeriodUI): la agrupación la decide el periodo — por días en un mes o en un personalizado corto,
+     por meses en un año o en un personalizado largo — y siempre se compara con el periodo anterior equivalente.
    · Periodo elegido: línea continua blanca (--chart-line). Periodo anterior: línea discontinua gris (--chart-compare), como en la guía de F1.
      Además del color, se distinguen por el trazo y la leyenda.
    · Puntos sin histórico: no se dibujan ni se rellenan (la línea se corta).
@@ -11,7 +11,7 @@
   var host = document.getElementById('inicio-worth');
   var W = window.WorthHistory, D = window.Dashboard;
   if (!host || !W || !D) return;
-  var SEC = 'inicio', VW = 600, VH = 200;
+  var VW = 600, VH = 200;
   var data = null, model = null, active = null;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -23,7 +23,10 @@
     var dec = step < 1 ? 2 : 0;
     return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' }) + ' €';
   }
-  function view() { return App.filters.get(SEC, 'evolucion') === 'anio' ? 'anio' : 'mes'; }
+  var curP = null;
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  // Cómo se nombra un punto: un día («7 dic 2026») o un mes («Noviembre 2026», «Diciembre 2026 (a 7 dic 2026)»)
+  function pointText(m, pt) { return m.group === 'mes' ? cap(pt.label.replace(/^Cierre de /, '')) : W.dayText(pt.iso); }
 
   /* ---------- Escala vertical: 4–5 líneas con valores redondos ---------- */
   function niceStep(span) {
@@ -54,11 +57,9 @@
 
   /* ---------- Bloques ---------- */
   function head() {
-    var v = view();
+    var P = curP;
     return '<div class="chart__head"><h3 id="wc-t">Evolución del patrimonio</h3>' +
-      '<div class="segmented" role="group" aria-label="Vista de la evolución">' +
-      '<button type="button" data-wc-view="mes" aria-pressed="' + (v === 'mes') + '">Mes</button>' +
-      '<button type="button" data-wc-view="anio" aria-pressed="' + (v === 'anio') + '">Año</button></div></div>';
+      (P ? '<span class="meta">' + esc(P.label) + ' · ' + (P.group === 'mes' ? 'cierre de cada mes' : 'cierre de cada día') + ' · frente a ' + esc(P.prev.label) + '</span>' : '') + '</div>';
   }
   function empty(title, text) {
     return head() + '<div class="empty wc-empty">' + icon('i-reports', 'icon--xl') + '<p><b>' + esc(title) + '</b></p>' + (text ? '<p class="meta">' + text + '</p>' : '') + '</div>';
@@ -66,20 +67,25 @@
   function summary(m) {
     var c = m.compare;
     if (!c) return '';
-    var when = m.view === 'anio' ? (c.cur.partial ? 'Patrimonio a ' + W.dayText(c.cur.iso) : 'Patrimonio al cierre de ' + esc(c.cur.label.replace(/^Cierre de /, ''))) : 'Patrimonio a ' + W.dayText(c.cur.iso) + (c.cur.today ? ' (hoy)' : '');
-    var prevWhen = c.prev ? (m.view === 'anio' ? (c.prev.partial ? W.dayText(c.prev.iso) : c.prev.label.replace(/^Cierre de /, 'cierre de ')) : W.dayText(c.prev.iso)) : '';
+    var closing = function (pt) { return m.group === 'mes' && /^Cierre de /.test(pt.label); };
+    var when = closing(c.cur) ? 'Patrimonio al ' + c.cur.label.replace(/^Cierre de /, 'cierre de ') : 'Patrimonio a ' + W.dayText(c.cur.iso) + (c.cur.iso === data.today ? ' (hoy)' : '');
+    var prevWhen = c.prev ? (closing(c.prev) ? c.prev.label.replace(/^Cierre de /, 'cierre de ') : W.dayText(c.prev.iso)) : '';
     var delta = c.diff == null ? '<span class="stat__delta">Sin datos de ' + esc(m.prev.label.toLowerCase()) + ' para comparar</span>'
       : '<span class="stat__delta"><span class="amount amount--sm ' + (c.diff > 0.004 ? 'amount--positive' : c.diff < -0.004 ? 'amount--negative' : '') + '">' + esc(signed(c.diff)) + (c.pct == null ? '' : ' (' + esc(pct(c.pct)) + ')') + '</span> frente al ' + esc(prevWhen) + '</span>';
     return '<div class="stat wc-sum"><span class="label">' + esc(when) + '</span><span class="amount amount--lg">' + esc(money(c.cur.v)) + '</span>' + delta + '</div>';
   }
   function xLabels(m) {
-    var n = m.n, out = '', idx;
-    if (m.view === 'anio') idx = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-    else { idx = [1, 8, 15, 22]; if (n - 22 >= 4) idx.push(n); }
-    idx.forEach(function (i) {
-      var text = m.view === 'anio' ? W.ABBR[i - 1] : String(i), left = X(i, n) / VW * 100;
-      var shift = left < 0.5 ? '0' : left > 99.5 ? '-100%' : '-50%';
-      out += '<span class="' + (m.view === 'anio' && i % 2 === 0 ? 'wc-x-odd' : '') + '" style="left:' + left.toFixed(3) + '%;transform:translateX(' + shift + ')">' + esc(text) + '</span>';
+    var n = m.n, out = '', idx = [], pts = m.cur.points, years = {};
+    pts.forEach(function (p) { years[p.iso.slice(0, 4)] = 1; });
+    var multi = Object.keys(years).length > 1;
+    if (m.group === 'mes') { var stepM = Math.max(1, Math.ceil(n / 12)); for (var i = 1; i <= n; i += stepM) idx.push(i); }
+    else if (m.kind === 'mes') { idx = [1, 8, 15, 22]; if (n - 22 >= 4) idx.push(n); }
+    else { var stepD = Math.max(1, Math.ceil((n - 1) / 4)); for (var j = 1; j < n; j += stepD) idx.push(j); if (n - idx[idx.length - 1] >= stepD / 2 || idx.length === 1) idx.push(n); }
+    idx.forEach(function (i, k) {
+      var pt = pts[i - 1]; if (!pt) return;
+      var text = m.group === 'mes' ? W.ABBR[pt.month] + (multi ? ' ' + String(pt.year).slice(2) : '') : m.kind === 'mes' ? String(i) : W.dayText(pt.iso).replace(/ \d{4}$/, '');
+      var left = X(i, n) / VW * 100, shift = left < 0.5 ? '0' : left > 99.5 ? '-100%' : '-50%';
+      out += '<span class="' + (m.group === 'mes' && idx.length > 6 && k % 2 === 1 ? 'wc-x-odd' : '') + '" style="left:' + left.toFixed(3) + '%;transform:translateX(' + shift + ')">' + esc(text) + '</span>';
     });
     return '<div class="wc-x" aria-hidden="true">' + out + '</div>';
   }
@@ -89,20 +95,21 @@
       var c = m.cur.points[k], p = m.prev.points[k];
       if ((!c || c.v == null) && (!p || p.v == null)) continue;
       var d = c && p && c.v != null && p.v != null ? c.v - p.v : null;
-      rows += '<tr><th scope="row">' + (m.view === 'anio' ? esc(W.MONTHS[k].charAt(0).toUpperCase() + W.MONTHS[k].slice(1)) : (k + 1)) + '</th>' +
+      var head1 = c ? (m.group === 'mes' ? cap(W.MONTHS[c.month]) + ' ' + c.year : m.kind === 'mes' ? String(k + 1) : W.dayText(c.iso)) : m.kind === 'mes' ? String(k + 1) : 'Día ' + (k + 1) + ' (' + W.dayText(p.iso) + ' en el anterior)';
+      rows += '<tr><th scope="row">' + esc(head1) + '</th>' +
         '<td class="num">' + (c && c.v != null ? esc(money(c.v)) : '<span class="meta">Sin datos</span>') + '</td>' +
         '<td class="num">' + (p && p.v != null ? esc(money(p.v)) : '<span class="meta">Sin datos</span>') + '</td>' +
         '<td class="num">' + (d == null ? '—' : esc(signed(d))) + '</td></tr>';
     }
     return '<details class="wc-data"><summary>Ver los valores</summary><div class="table-wrap"><table class="table">' +
-      '<caption class="visually-hidden">Patrimonio total ' + (m.view === 'anio' ? 'al cierre de cada mes' : 'al cierre de cada día') + ': ' + esc(m.cur.label) + ' frente a ' + esc(m.prev.label) + '</caption>' +
-      '<thead><tr><th scope="col">' + (m.view === 'anio' ? 'Mes' : 'Día') + '</th><th scope="col" class="num">' + esc(m.cur.label) + '</th><th scope="col" class="num">' + esc(m.prev.label) + '</th><th scope="col" class="num">Diferencia</th></tr></thead>' +
+      '<caption class="visually-hidden">Patrimonio total ' + (m.group === 'mes' ? 'al cierre de cada mes' : 'al cierre de cada día') + ': ' + esc(m.cur.label) + ' frente a ' + esc(m.prev.label) + '</caption>' +
+      '<thead><tr><th scope="col">' + (m.group === 'mes' ? 'Mes' : m.kind === 'mes' ? 'Día' : 'Fecha') + '</th><th scope="col" class="num">' + esc(m.cur.label) + '</th><th scope="col" class="num">' + esc(m.prev.label) + '</th><th scope="col" class="num">Diferencia</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div></details>';
   }
   function notes(m) {
     var out = [];
-    if (m.view === 'anio') out.push('Cada punto es el patrimonio al cierre del mes; el mes en curso, a día de hoy.');
-    else out.push('Cada punto es el patrimonio al cierre del día.');
+    if (m.group === 'mes') out.push('Cada punto es el patrimonio al cierre del mes; el mes en curso, a día de hoy' + (m.kind === 'rango' ? ', y un mes que el periodo corta, en su último día' : '') + '.');
+    else out.push('Cada punto es el patrimonio al cierre del día' + (m.kind === 'rango' ? '; se compara con el mismo número de días justo antes' : '') + '.');
     out.push('Ingresos, gastos e intereses abonados cambian el total; las transferencias entre tus cuentas solo cambian el reparto.');
     var starts = m.start && (m.cur.points.some(function (p) { return p.v == null && p.iso < m.start; }) || m.prev.points.some(function (p) { return p.v == null && p.iso < m.start; }));
     if (starts) out.push('Hay histórico desde el ' + esc(m.startText) + ' (primer día con todas las cuentas activas en seguimiento). Antes no hay datos y no se dibuja nada.');
@@ -145,11 +152,11 @@
     k = Math.max(0, Math.min(m.n - 1, k)); active = k;
     var c = m.cur.points[k], p = m.prev.points[k], x = X(k + 1, m.n) / VW * 100;
     function line(cls, pt, fallback) {
-      return '<span class="chart-legend__item ' + cls + '"><span>' + esc(pt ? (m.view === 'anio' ? pt.label.replace(/^Cierre de /, '') : W.dayText(pt.iso)) : fallback) + '</span>' +
+      return '<span class="chart-legend__item ' + cls + '"><span>' + esc(pt ? (pointText(m, pt)) : fallback) + '</span>' +
         '<span class="amount amount--xs">' + (pt && pt.v != null ? esc(money(pt.v)) : 'Sin datos') + '</span></span>';
     }
     var diff = c && p && c.v != null && p.v != null ? c.v - p.v : null;
-    tip.innerHTML = '<span class="meta">Patrimonio total</span>' + line('wc-key-cur', c, 'Día ' + (k + 1) + ' · no existe en ' + m.cur.label) + line('wc-key-prev', p, (m.view === 'anio' ? '' : 'Día ' + (k + 1) + ' · ') + 'no existe en ' + m.prev.label) +
+    tip.innerHTML = '<span class="meta">Patrimonio total</span>' + line('wc-key-cur', c, (m.group === 'mes' ? 'Mes ' : 'Día ') + (k + 1) + ' · no existe en ' + m.cur.label) + line('wc-key-prev', p, (m.group === 'mes' ? 'Mes ' : 'Día ') + (k + 1) + ' · no existe en ' + m.prev.label) +
       (diff == null ? '' : '<span class="chart-legend__item wc-key-none"><span>Diferencia</span><span class="amount amount--xs">' + esc(signed(diff)) + '</span></span>');
     tip.hidden = false;
     var read = document.getElementById('wc-read');                                                    // móvil: los mismos valores en una franja que no tapa la gráfica
@@ -181,7 +188,7 @@
     var html;
     if (data.error) html = head() + '<div class="notice notice--error" role="alert">' + icon('i-error') + '<span><span class="notice__title">No se ha podido cargar el histórico de saldos</span>' + esc(data.error) + ' <button type="button" class="btn btn--secondary btn--sm" data-wc-retry>Reintentar</button></span></div>';
     else {
-      var m = W.build(data.accounts, data.rows, view(), App.period(), data.today);
+      var m = W.build(data.accounts, data.rows, curP, data.today);
       if (m.status === 'sin_historico') html = empty('Todavía no hay histórico de saldos disponible', esc(data.message || 'Sin el histórico no se puede dibujar la evolución: no se rellena con datos inventados.'));
       else if (m.status === 'sin_cuentas') html = empty('Aún no tienes cuentas activas', 'La evolución aparecerá cuando registres tus cuentas y sus movimientos.');
       else if (m.status === 'sin_inicio') html = empty('Todavía no hay histórico disponible', 'Falta la fecha del saldo inicial de: ' + esc(m.missingStart.join(', ')) + '. Sin ella no se sabe desde cuándo hay datos.');
@@ -196,10 +203,7 @@
   }
 
   host.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-wc-view],[data-wc-retry]'); if (!b) return;
-    if (b.hasAttribute('data-wc-retry')) { document.dispatchEvent(new CustomEvent('worthretry')); return; }
-    App.filters.set(SEC, 'evolucion', b.dataset.wcView === 'anio' ? 'anio' : null);
-    render(); var f = host.querySelector('[data-wc-view="' + b.dataset.wcView + '"]'); if (f) f.focus();
+    if (e.target.closest('[data-wc-retry]')) document.dispatchEvent(new CustomEvent('worthretry'));
   });
   host.addEventListener('pointermove', function (e) { if (e.target.closest && e.target.closest('#wc-plot')) fromPointer(e); });
   host.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#wc-plot')) fromPointer(e); });
@@ -216,7 +220,7 @@
   window.WorthChartUI = {
     loading: function () { if (data) return; host.setAttribute('aria-busy', 'true'); host.innerHTML = head() + '<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Cargando evolución…</div>'; },
     // d = { accounts, rows (null si no hay histórico), message, error, today }
-    update: function (d) { data = d; render(); },
+    update: function (d) { data = d; curP = d.P; render(); },
     render: render
   };
 })();

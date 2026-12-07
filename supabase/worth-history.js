@@ -6,8 +6,10 @@
        – entre dos movimientos el saldo no cambia (se toma el último saldo conocido, nunca se interpola).
      Ingresos, gastos e intereses abonados cambian los saldos; una transferencia resta en una cuenta y suma lo mismo en otra, así que
      reparte el dinero sin cambiar el total.
-   · Vista «mes»: patrimonio al cierre de cada día del mes elegido, frente al mes anterior (mismo día del mes).
-     Vista «año»: patrimonio al cierre de cada mes del año elegido (el mes en curso, a día de hoy), frente al año anterior (mismo mes).
+   · El periodo llega de DashPeriod.resolve (mes, año o personalizado) con su agrupación:
+       – por días: patrimonio al cierre de cada día del periodo, frente al mismo día del periodo anterior equivalente;
+       – por meses: al cierre de cada mes (el mes en curso, a día de hoy; un mes cortado por el periodo, en su último día),
+         frente al mismo mes del periodo anterior equivalente.
    · Sin datos para un punto (antes del seguimiento o después de hoy) → v = null: la gráfica no lo dibuja ni lo rellena. */
 (function (global) {
   'use strict';
@@ -31,19 +33,25 @@
     return v == null ? null : round2(v);
   }
 
-  function monthSeries(h, y, m0, todayIso) {
-    var n = daysIn(y, m0), pts = [];
-    for (var d = 1; d <= n; d++) { var day = iso(y, m0, d); pts.push({ i: d, iso: day, label: dayText(day), v: valueOn(h, day, todayIso), today: day === todayIso }); }
-    return { label: cap(MONTHS[m0]) + ' ' + y, short: cap(MONTHS[m0]), points: pts };
+  function addDay(isoDay) { var p = isoDay.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + 1)); return iso(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+  /* Un punto por día de [from, to] */
+  function daySeries(h, from, to, label, todayIso) {
+    var pts = [], i = 0;
+    for (var day = from; day <= to; day = addDay(day)) pts.push({ i: ++i, iso: day, label: dayText(day), v: valueOn(h, day, todayIso), today: day === todayIso });
+    return { label: label, points: pts };
   }
-  function yearSeries(h, y, todayIso) {
-    var pts = [];
-    for (var m = 0; m < 12; m++) {
-      var first = iso(y, m, 1), end = iso(y, m, daysIn(y, m)), partial = first <= todayIso && end > todayIso, day = partial ? todayIso : end;
-      pts.push({ i: m + 1, iso: day, label: partial ? cap(MONTHS[m]) + ' ' + y + ' (a ' + dayText(todayIso) + ')' : 'Cierre de ' + MONTHS[m] + ' ' + y,
-        v: first > todayIso ? null : valueOn(h, day, todayIso), partial: partial });
+  /* Un punto por mes de [from, to]: su cierre (o el último día del periodo); el mes en curso, a día de hoy */
+  function monthSeries(h, from, to, label, todayIso) {
+    var pts = [], y = +from.slice(0, 4), m = +from.slice(5, 7) - 1, i = 0;
+    while (iso(y, m, 1) <= to) {
+      var first = iso(y, m, 1) < from ? from : iso(y, m, 1), end = iso(y, m, daysIn(y, m)); if (end > to) end = to;
+      var partial = first <= todayIso && end > todayIso, day = partial ? todayIso : end, cut = !partial && end !== iso(y, m, daysIn(y, m));
+      pts.push({ i: ++i, iso: day, month: m, year: y, partial: partial,
+        label: partial ? cap(MONTHS[m]) + ' ' + y + ' (a ' + dayText(todayIso) + ')' : cut ? cap(MONTHS[m]) + ' ' + y + ' (a ' + dayText(end) + ')' : 'Cierre de ' + MONTHS[m] + ' ' + y,
+        v: first > todayIso ? null : valueOn(h, day, todayIso) });
+      m++; if (m > 11) { m = 0; y++; }
     }
-    return { label: String(y), short: String(y), points: pts };
+    return { label: label, points: pts };
   }
 
   /* Comparación en la misma posición: el último punto con datos del periodo elegido frente al punto equivalente del anterior
@@ -59,13 +67,12 @@
   }
 
   /* accounts: Accounts.list().data (se filtran las activas); rows: filas de account_balance_history o null si no hay histórico;
-     view: 'mes' | 'anio'; period: { year, month (0-11) }; todayIso: AAAA-MM-DD. */
-  function build(accounts, rows, view, period, todayIso) {
+     P: periodo de DashPeriod.resolve ({ from, to, label, group, prev: { from, to, label } }); todayIso: AAAA-MM-DD. */
+  function build(accounts, rows, P, todayIso) {
     var active = (accounts || []).filter(function (a) { return !a.isArchived; });
     var h = rows == null ? null : O().buildHistory(active, rows, todayIso);
-    var y = period.year, m = period.month, cur, prev;
-    if (view === 'anio') { cur = yearSeries(h, y, todayIso); prev = yearSeries(h, y - 1, todayIso); }
-    else { cur = monthSeries(h, y, m, todayIso); var py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1; prev = monthSeries(h, py, pm, todayIso); }
+    var series = P.group === 'mes' ? monthSeries : daySeries;
+    var cur = series(h, P.from, P.to, P.label, todayIso), prev = series(h, P.prev.from, P.prev.to, P.prev.label, todayIso);
     var has = function (s) { return s.points.some(function (p) { return p.v != null; }); };
     var startIso = h && h.total ? O().toIso(h.total.start) : null;
     // Movimientos con fecha futura: el saldo actual (account_balances) ya los incluye; aquí cuentan en su fecha. futureNet = lo que suman.
@@ -75,7 +82,7 @@
       if (last && last.t > h.today) { future = true; futureNet += last.v - (O().valueAt(s.points, h.today) || 0); }
     });
     return {
-      view: view, cur: cur, prev: prev, n: Math.max(cur.points.length, prev.points.length),
+      group: P.group, kind: P.kind, cur: cur, prev: prev, n: Math.max(cur.points.length, prev.points.length),
       hasCur: has(cur), hasPrev: has(prev), compare: compare(cur, prev),
       status: rows == null ? 'sin_historico' : !active.length ? 'sin_cuentas' : !h.total ? 'sin_inicio' : 'ok',
       start: startIso, startText: startIso ? dayText(startIso) : null,
