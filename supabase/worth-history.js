@@ -67,8 +67,11 @@
   }
 
   /* accounts: Accounts.list().data (se filtran las activas); rows: filas de account_balance_history o null si no hay histórico;
-     P: periodo de DashPeriod.resolve ({ from, to, label, group, prev: { from, to, label } }); todayIso: AAAA-MM-DD. */
-  function build(accounts, rows, P, todayIso) {
+     P: periodo de DashPeriod.resolve ({ from, to, label, group, prev: { from, to, label } }); todayIso: AAAA-MM-DD.
+     future (opcional): movimientos confirmados con fecha futura por cuenta (Dashboard.futureByAccount). El saldo actual ya los incluye y el
+     histórico puede no llegar a ellos: con este dato, el saldo de hoy de cada cuenta se compara con saldo actual − previstos, y solo se avisa
+     si queda una diferencia sin explicar. */
+  function build(accounts, rows, P, todayIso, future) {
     var active = (accounts || []).filter(function (a) { return !a.isArchived; });
     var h = rows == null ? null : O().buildHistory(active, rows, todayIso);
     var series = P.group === 'mes' ? monthSeries : daySeries;
@@ -76,8 +79,17 @@
     var has = function (s) { return s.points.some(function (p) { return p.v != null; }); };
     var startIso = h && h.total ? O().toIso(h.total.start) : null;
     // Movimientos con fecha futura: el saldo actual (account_balances) ya los incluye; aquí cuentan en su fecha. futureNet = lo que suman.
-    var future = false, futureNet = 0;
-    if (h) h.series.forEach(function (s) {
+    var futureNet = 0;
+    var mismatch = h ? h.notes.mismatch : [];
+    if (h && future) {
+      futureNet = 0;
+      active.forEach(function (a) { futureNet += future[a.id] || 0; });
+      mismatch = active.filter(function (a) {
+        var s = h.series.filter(function (x) { return x.id === a.id; })[0], v = s && s.points.length ? O().valueAt(s.points, h.today) : null;
+        return v != null && Math.abs(v - (a.balance - (future[a.id] || 0))) > 0.005;
+      }).map(function (a) { return a.name; });
+      future = Math.abs(futureNet) >= 0.005;
+    } else if (h) h.series.forEach(function (s) {
       var last = s.points[s.points.length - 1];
       if (last && last.t > h.today) { future = true; futureNet += last.v - (O().valueAt(s.points, h.today) || 0); }
     });
@@ -86,7 +98,7 @@
       hasCur: has(cur), hasPrev: has(prev), compare: compare(cur, prev),
       status: rows == null ? 'sin_historico' : !active.length ? 'sin_cuentas' : !h.total ? 'sin_inicio' : 'ok',
       start: startIso, startText: startIso ? dayText(startIso) : null,
-      missingStart: h ? h.notes.noStart : [], mismatch: h ? h.notes.mismatch : [], future: future, futureNet: round2(futureNet),
+      missingStart: h ? h.notes.noStart : [], mismatch: mismatch, future: !!future, futureNet: round2(futureNet),
       archived: (accounts || []).length - active.length
     };
   }

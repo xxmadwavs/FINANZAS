@@ -188,7 +188,7 @@
     var html;
     if (data.error) html = head() + '<div class="notice notice--error" role="alert">' + icon('i-error') + '<span><span class="notice__title">No se ha podido cargar el histórico de saldos</span>' + esc(data.error) + ' <button type="button" class="btn btn--secondary btn--sm" data-wc-retry>Reintentar</button></span></div>';
     else {
-      var m = W.build(data.accounts, data.rows, curP, data.today);
+      var m = W.build(data.accounts, data.rows, curP, data.today, data.future);
       if (m.status === 'sin_historico') html = empty('Todavía no hay histórico de saldos disponible', esc(data.message || 'Sin el histórico no se puede dibujar la evolución: no se rellena con datos inventados.'));
       else if (m.status === 'sin_cuentas') html = empty('Aún no tienes cuentas activas', 'La evolución aparecerá cuando registres tus cuentas y sus movimientos.');
       else if (m.status === 'sin_inicio') html = empty('Todavía no hay histórico disponible', 'Falta la fecha del saldo inicial de: ' + esc(m.missingStart.join(', ')) + '. Sin ella no se sabe desde cuándo hay datos.');

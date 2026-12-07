@@ -79,7 +79,8 @@
     if (window.SavingsSummaryUI && st.sav && st.calc) window.SavingsSummaryUI.update(Object.assign({ calc: st.calc, today: today, P: P }, st.sav));
     if (window.BudgetsSummaryUI && st.bud && st.items) window.BudgetsSummaryUI.update(Object.assign({ items: st.items, cats: st.cats, P: P, today: today }, st.bud));
     if (window.RecentMovementsUI && st.items) window.RecentMovementsUI.update({ items: D.recentInPeriod(st.items, P, window.RecentMovementsUI.LIMIT), calc: st.calc, today: today, P: P });
-    if (window.WorthChartUI && st.accounts && st.hist) window.WorthChartUI.update({ accounts: st.accounts, rows: st.hist.rows, message: st.hist.message, error: st.hist.error, today: today, P: P });
+    if (window.WorthChartUI && st.accounts && st.hist) window.WorthChartUI.update({ accounts: st.accounts, rows: st.hist.rows, message: st.hist.message, error: st.hist.error, today: today, P: P,
+      future: st.sav && st.sav.items ? D.futureByAccount(st.sav.items, today) : null });   // previstos por cuenta (de los movimientos ya cargados para ahorros)
   }
 
   /* Ahorros: todos los movimientos, objetivos, abonos de intereses y los datos de estimación de cada cuenta remunerada activa.

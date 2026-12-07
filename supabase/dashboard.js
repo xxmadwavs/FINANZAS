@@ -67,6 +67,19 @@
   function recentInPeriod(items, P, limit) {
     return (items || []).filter(function (x) { return x.date >= P.from && x.date <= P.until; }).slice(0, limit);
   }
+  /* Movimientos confirmados con fecha futura (gastos previstos, etc.) por cuenta: { accountId: € con signo }. El saldo actual
+     (account_balances) ya los incluye; el histórico de saldos puede no llegar a ellos. items: Movements.build de todo el historial. */
+  function futureByAccount(items, todayIso) {
+    var c = {};
+    function add(id, v) { if (id) c[id] = (c[id] || 0) + Math.round(v * 100); }
+    (items || []).forEach(function (x) {
+      if (x.pending || !(x.date > todayIso)) return;
+      if (x.type === 'transferencia') { add(x.fromId, -x.amount); add(x.toId, x.amount); }
+      else add(x.accountId, x.signed);
+    });
+    var out = {}; Object.keys(c).forEach(function (k) { if (c[k]) out[k] = c[k] / 100; });
+    return out;
+  }
   function recentKind(x) { return x.type === 'transferencia' ? 'transferencia' : x.type === 'gasto' ? 'gasto' : x.interest ? 'interes' : 'ingreso'; }
   function recentRow(x, calcIds) {
     var k = recentKind(x), m = KINDS[k];
@@ -163,7 +176,7 @@
       skipped: sk, current: months.indexOf(String(o.today).slice(0, 7)) >= 0 };
   }
 
-  var api = { cards: cards, accountsSummary: accountsSummary, recentKind: recentKind, recentRow: recentRow, recentInPeriod: recentInPeriod, savingsSummary: savingsSummary, budgetsSummary: budgetsSummary, parts: parts, money: money };
+  var api = { cards: cards, accountsSummary: accountsSummary, recentKind: recentKind, recentRow: recentRow, recentInPeriod: recentInPeriod, futureByAccount: futureByAccount, savingsSummary: savingsSummary, budgetsSummary: budgetsSummary, parts: parts, money: money };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.Dashboard = api;
 })(typeof window !== 'undefined' ? window : globalThis);
