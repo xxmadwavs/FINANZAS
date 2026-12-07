@@ -51,7 +51,7 @@
     if (lv) st8 = ['badge--warning', 'Aviso · ' + lv.threshold + ' %'];
     var pctText = u.pct == null ? '—' : pct(u.pct);
     return '<article class="card item-card bg-card bg-card--' + u.state + '" aria-label="' + esc(name) + '" data-bg-card="' + esc(b.id) + '"><div class="item-card__head">' + headOf(b) +
-      '<div class="item-card__title"><span class="item-card__name">' + esc(name) + '</span><span class="meta">' + (b.name ? esc(b.name) + ' · ' : '') + esc(B.rangeText(b)) + '</span></div>' +
+      '<div class="item-card__title"><span class="item-card__name">' + esc(name) + (B.fixed(b) ? ' ' + '<span class="badge badge--accent bg-fixed" title="Se repite todos los meses con el mismo límite">' + icon('i-repeat', 'icon--xs') + 'Fijo</span>' : '') + '</span><span class="meta">' + (b.name ? esc(b.name) + ' · ' : '') + esc(B.rangeText(b)) + '</span></div>' +
       '</div>' +
       '<div class="bg-meter"><div class="progress progress--lg' + (u.state === 'dentro' ? '' : ' progress--negative') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + u.bar.toFixed(0) + '" aria-valuetext="' + esc(pctText + ' consumido') + '" aria-label="Consumo de ' + esc(name) + '"><div class="progress__bar" style="width:' + u.bar.toFixed(1) + '%"></div></div>' +
       '<span class="bg-pct' + (u.over ? ' bg-pct--over' : '') + '" data-bg-pct>' + pctText + '</span></div>' +
@@ -85,7 +85,7 @@
     var body = rows.map(function (b) {
       var nm = title(b), c = b.scope === 'categoria' ? catOf(b.category_id) : null;
       return '<tr data-bg-row="' + esc(b.id) + '"><td>' + esc(nm) + (c && c.is_archived ? ' <span class="meta">(archivada)</span>' : '') + (b.name ? '<br><span class="meta">' + esc(b.name) + '</span>' : '') + '</td>' +
-        '<td class="hide-sm">' + (b.scope === 'total' ? 'Total' : 'Categoría') + '</td><td class="num">' + money(b.amount, 'sm') + '</td><td>' + esc(B.rangeText(b)) + '</td><td>' + badge[B.status(b, A.today())] + '</td>' +
+        '<td class="hide-sm">' + (b.scope === 'total' ? 'Total' : 'Categoría') + '</td><td class="num">' + money(b.amount, 'sm') + '</td><td>' + (B.fixed(b) ? '<span class="badge badge--accent bg-fixed" title="Se repite todos los meses con el mismo límite">' + icon('i-repeat', 'icon--xs') + 'Fijo</span>' + ' ' : '') + esc(B.rangeText(b)) + '</td><td>' + badge[B.status(b, A.today())] + '</td>' +
         '<td class="tx-col-act"><button type="button" class="btn btn--icon btn--ghost btn--sm" data-bg-edit="' + esc(b.id) + '" aria-label="' + esc('Editar presupuesto «' + nm + '» ' + B.rangeText(b)) + '" title="Editar">' + icon('i-edit') + '</button></td></tr>';
     }).join('');
     return '<section class="fi-hist" aria-labelledby="bg-h-all"><div class="chart__head"><h3 id="bg-h-all">Todos los presupuestos</h3>' + seg + '</div>' +
@@ -226,7 +226,8 @@
       '<div class="field field--required" id="bg-cat-f"><label class="label" for="bg-cat">Categoría de gastos</label><select class="select" id="bg-cat"></select></div>' +
       '<div class="field field--required"><label class="label" for="bg-amount">Límite mensual (€)</label><input class="input" id="bg-amount" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>' +
       '<div class="grid grid--2"><div class="field field--required"><label class="label" for="bg-start">Desde (mes)</label><input class="input" type="month" id="bg-start" placeholder="AAAA-MM"></div>' +
-      '<div class="field"><label class="label" for="bg-end">Hasta (mes, opcional)</label><input class="input" type="month" id="bg-end" placeholder="AAAA-MM"><span class="field__hint">Vacío: sin fecha de fin.</span></div></div>' +
+      '<div class="field" id="bg-end-f"><label class="label" for="bg-end">Hasta (mes)</label><input class="input" type="month" id="bg-end" placeholder="AAAA-MM"><span class="field__hint">Último mes en que se aplica.</span></div></div>' +
+      '<label class="check"><input type="checkbox" id="bg-fixed"><span>Fijo: se repite todos los meses con el mismo límite, sin fecha de fin</span></label>' +
       '<div class="field"><label class="label" for="bg-name">Nombre (opcional)</label><input class="input" id="bg-name" maxlength="' + B.NAME_MAX + '" autocomplete="off"></div>' +
       '<p class="meta" id="bg-note" style="margin:0"></p></div>' +
       '<div class="modal__foot"><button type="button" class="btn btn--secondary" data-close>Cancelar</button><button type="submit" class="btn btn--primary" id="bg-save">Guardar</button></div></form>';
@@ -236,8 +237,11 @@
       var s = e.target.closest('[data-scope]'); if (s && !dlg.dataset.edit) { dlg.dataset.scope = s.dataset.scope; setError($('bg-cat'), ''); setError($('bg-start'), ''); sync(); }
     });
     dlg.addEventListener('input', function (e) { if (e.target.id) setError(e.target, ''); });
-    dlg.addEventListener('change', function (e) { if (e.target.id) setError(e.target, ''); if (e.target.id === 'bg-cat') setError($('bg-start'), ''); });
+    dlg.addEventListener('change', function (e) { if (e.target.id === 'bg-fixed') { syncFixed(); if (!e.target.checked) $('bg-end').focus(); } if (e.target.id) setError(e.target, ''); if (e.target.id === 'bg-cat') setError($('bg-start'), ''); });
     dlg.querySelector('form').addEventListener('submit', submit);
+  }
+  function syncFixed() {
+    var fx = $('bg-fixed').checked; $('bg-end-f').hidden = fx; if (fx) setError($('bg-end'), '');
   }
   function sync() {
     var sc = dlg.dataset.scope, ed = dlg.dataset.edit ? byId(dlg.dataset.edit) : null;
@@ -260,6 +264,7 @@
     $('bg-amount').value = ed ? A.toInput(ed.amount) : '';
     $('bg-start').value = ed ? B.startKey(ed) : k;
     $('bg-end').value = ed ? (B.endKey(ed) || '') : '';
+    $('bg-fixed').checked = !ed || !ed.end_date; syncFixed();
     $('bg-name').value = ed && ed.name ? ed.name : '';
     $('bg-note').textContent = ed ? 'Si cambias el límite, el nuevo importe se aplica a todos los meses de este presupuesto, también a los pasados.' : 'Se aplica a cada mes natural del periodo. Solo puede haber un presupuesto total y uno por categoría en cada mes.';
     ['bg-cat', 'bg-amount', 'bg-start', 'bg-end', 'bg-name', 'bg-scope-f'].forEach(function (x) { setError($(x), ''); });
@@ -272,7 +277,7 @@
     e.preventDefault();
     if (st.busy) return;
     var ed = dlg.dataset.edit ? byId(dlg.dataset.edit) : null;
-    var v = B.validate({ scope: dlg.dataset.scope, categoryId: $('bg-cat').value, name: $('bg-name').value, amount: $('bg-amount').value, start: $('bg-start').value.trim(), end: $('bg-end').value.trim() },
+    var v = B.validate({ scope: dlg.dataset.scope, categoryId: $('bg-cat').value, name: $('bg-name').value, amount: $('bg-amount').value, start: $('bg-start').value.trim(), end: $('bg-fixed').checked ? '' : $('bg-end').value.trim() },
       st.budgets, st.cats, ed, A.parseAmount);
     var map = { scope: 'bg-scope-f', category: 'bg-cat', amount: 'bg-amount', start: 'bg-start', end: 'bg-end', name: 'bg-name' }, first = null;
     Object.keys(map).forEach(function (k) { setError($(map[k]), v.errors[k] || ''); if (v.errors[k] && !first) first = $(map[k]); });

@@ -70,7 +70,9 @@
   }
   var MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function monthText(k) { var p = k.split('-'); return MONTHS[+p[1] - 1] + ' ' + p[0]; }
-  function rangeText(b) { var s = startKey(b), e = endKey(b); return e ? (s === e ? monthText(s) : 'de ' + monthText(s) + ' a ' + monthText(e)) : 'desde ' + monthText(s) + ', sin fin'; }
+  function rangeText(b) { var s = startKey(b), e = endKey(b); return e ? (s === e ? monthText(s) : 'de ' + monthText(s) + ' a ' + monthText(e)) : 'todos los meses desde ' + monthText(s); }
+  /* Fijo: sin mes de fin, se repite cada mes con el mismo límite */
+  function fixed(b) { return !!b && !b.end_date; }
 
   /* ¿Cuenta este movimiento como gasto real del mes k? Motivo si no: null (cuenta) | 'pendiente' | 'futuro' | 'fuera' (no es gasto o es de otro mes).
      Solo type 'gasto' confirmados con fecha dentro del mes y no posterior a hoy. Transferencias, ingresos e intereses no cuentan. */
@@ -138,7 +140,7 @@
   }
 
   var pure = { NAME_MAX: NAME_MAX, monthKey: monthKey, firstDay: firstDay, lastDay: lastDay, startKey: startKey, endKey: endKey, covers: covers, status: status,
-    validate: validate, spent: spent, why: why, belongs: belongs, detail: detail, usage: usage, forMonth: forMonth, byStatus: byStatus, rangeText: rangeText, monthText: monthText };
+    validate: validate, spent: spent, why: why, belongs: belongs, detail: detail, usage: usage, forMonth: forMonth, byStatus: byStatus, rangeText: rangeText, fixed: fixed, monthText: monthText };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (!global.window && typeof document === 'undefined') { global.Budgets = pure; return; }
 
@@ -157,7 +159,11 @@
     var m = String((e && e.message) || e || ''), code = (e && e.code) || '', net = false;
     try { net = !!(global.Supa && global.Supa.errorKind && global.Supa.errorKind(e) === 'conexion'); } catch (x) {}
     var message = net ? MSG.red : /BUDGET_OVERLAP/.test(m) ? MSG.solape : /BUDGET_CATEGORY/.test(m) ? MSG.categoria : /BUDGET_SCOPE_LOCKED/.test(m) ? MSG.bloqueado
-      : /PGRST20[45]|42P01|42703|permission denied/.test(m + ' ' + code) ? MSG.migracion : code === '23514' ? MSG.reglas : MSG.generico;
+      : /PGRST20[45]|42P01|42703|permission denied/.test(m + ' ' + code) ? MSG.migracion : code === '23514' ? MSG.reglas
+      : code === '23502' ? 'Tu tabla «budgets» de antes tiene una columna obligatoria que la app no rellena (' + (m.match(/column "([^"]+)"/) || [, '?'])[1] + '). No se ha guardado nada.'
+      : code === '42501' || /row-level security/.test(m) ? 'Supabase no permite guardar: revisa las reglas de seguridad de «budgets» (ejecuta F9.1). No se ha guardado nada.'
+      : MSG.generico + (code || m ? ' (' + [code, m].filter(Boolean).join(': ').slice(0, 160) + ')' : '');
+    if (!net) try { console.error('[Presupuestos] Error de Supabase:', e); } catch (x) {}
     return { ok: false, message: message, network: net, error: e };
   }
   function db() { if (!global.Supa || !global.Supa.client) throw new Error('Supabase sin configurar'); return global.Supa.client; }
