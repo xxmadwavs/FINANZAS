@@ -1398,3 +1398,7 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 @media (max-width: 900px) { .bc-pair { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .bc-tools, .bc-pick { grid-template-columns: minmax(0, 1fr); } .bc-hrow { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); } }
 .bc-table tbody th, .bc-table tfoot th { text-transform: none; letter-spacing: normal; font-size: var(--text-secondary); }
+/* F9.1c · Presupuesto fijo (se repite cada mes) */
+.bg-fixed { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+#bg-dlg .field[hidden], #bg-a-dlg .field[hidden], #bg-a-dlg .check[hidden] { display: none; }
+.bg-fixed::before { display: none; }
