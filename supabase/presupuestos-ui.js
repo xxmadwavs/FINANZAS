@@ -1,4 +1,4 @@
-/* Presupuestos (F9.1 + F9.2 seguimiento): sección «Presupuestos». Límites de gasto mensuales: uno total y uno por categoría de gastos.
+/* Presupuestos (F9.1–F9.4): sección «Presupuestos», con las pestañas Seguimiento y Comparativa (esta en comparativa-ui.js).
    · Arriba, el mes elegido en el selector de periodo: gastado, disponible y % de cada presupuesto que se aplica ese mes.
    · Debajo, todos los presupuestos: activos, programados y anteriores (finalizados), con su periodo. Crear y editar (nombre, límite, meses).
    · El gasto sale de los movimientos reales (Movements.load) con las reglas de window.Budgets. No crea ni cambia movimientos ni saldos.
@@ -10,6 +10,8 @@
   if (!root || !B || !X || !C || !M || !A || !UI) return;
 
   var SEC = 'presupuestos', NBSP = ' ';
+  // Compatibilidad con un categories.js anterior a F8.2 (sin active): mismas reglas, aquí
+  var activeCats = typeof C.active === 'function' ? C.active : function (cats) { return (cats || []).filter(function (c) { return !c.is_archived; }); };
   var st = { loaded: false, seq: 0, budgets: [], cats: [], items: [], missing: false, busy: false, view: 'vigentes', settings: [], log: [], logMonth: null, alertsMissing: false, fresh: {} }, dlg = null, adlg = null;
 
   function $(id) { return document.getElementById(id); }
@@ -173,7 +175,7 @@
       adlg.addEventListener('input', function (e) { if (/^bg-a-p/.test(e.target.id)) setError(e.target, ''); });
       adlg.querySelector('form').addEventListener('submit', saveCfg);
     }
-    var cats = C.group(C.active(st.cats).filter(function (c) { return c.kind === 'gasto'; })).gasto;
+    var cats = C.group(activeCats(st.cats).filter(function (c) { return c.kind === 'gasto'; })).gasto;
     $('bg-a-target').innerHTML = '<option value="total">Presupuesto total</option><option value="categorias">Todas las categorías (común)</option><optgroup label="Excepción para una categoría">' +
       cats.map(function (c) { return '<option value="cat:' + esc(c.id) + '">' + esc(c.name) + (cfgRow({ target: 'categoria', category: c.id }) ? ' · propia' : '') + '</option>'; }).join('') + '</optgroup>';
     $('bg-a-inherit').checked = true;
@@ -203,9 +205,15 @@
     });
   }
 
+  /* Pestañas: Seguimiento (F9.1–F9.3) y Comparativa (F9.4) */
+  function view() { return App.filters.get(SEC, 'vista') === 'comparativa' ? 'comparativa' : 'seguimiento'; }
   function render() {
     if (st.missing) { root.innerHTML = '<div class="fi-hist"><p class="notice notice--warning" role="status" style="margin:0">' + icon('i-warning') + '<span>Falta ejecutar el SQL «F9.1-presupuestos» en Supabase para poder crear presupuestos.</span></p></div>'; return; }
-    root.innerHTML = '<div class="fi-hist">' + monthHtml() + alertsHtml() + listHtml() + '</div>';
+    var tab = view(), tabs = '<div class="mv-bar"><div class="segmented" role="group" aria-label="Apartado de Presupuestos">' +
+      '<button type="button" data-bg-tab="seguimiento" aria-pressed="' + (tab === 'seguimiento') + '">Seguimiento</button><button type="button" data-bg-tab="comparativa" aria-pressed="' + (tab === 'comparativa') + '">Comparativa</button></div></div>';
+    if (tab === 'comparativa' && window.BudgetCompareView) {
+      root.innerHTML = '<div class="fi-hist">' + tabs + window.BudgetCompareView.html({ items: st.items, budgets: st.budgets, cats: st.cats, today: A.today(), month: monthNow() }) + '</div>';
+    } else root.innerHTML = '<div class="fi-hist">' + tabs + monthHtml() + alertsHtml() + listHtml() + '</div>';
     markSeen();
   }
 
@@ -242,7 +250,7 @@
     if (st.busy || st.missing) return;
     var ed = id ? byId(id) : null; if (id && !ed) return;
     if (!dlg) build();
-    var k = monthNow(), act = C.active(st.cats).filter(function (c) { return c.kind === 'gasto'; });
+    var k = monthNow(), act = activeCats(st.cats).filter(function (c) { return c.kind === 'gasto'; });
     var opts = act.slice();
     if (ed && ed.category_id && !act.some(function (c) { return c.id === ed.category_id; })) opts.push(catOf(ed.category_id) || { id: ed.category_id, name: 'Categoría desconocida' });
     opts = C.group(opts).gasto.concat(C.group(opts).other);
@@ -312,7 +320,9 @@
   function load(soft) {
     var my = ++st.seq;
     if (!soft || !st.loaded) UI.show(SEC, 'loading', { label: 'Cargando presupuestos…' });
-    return C.ensure().then(function () { return Promise.all([B.list(), C.list(), M.load(null, null, { all: true })]); }).then(function (r) {
+    // Las categorías llegan con los movimientos (Movements.load): no depende de Categories.list (F8.2) por si esa versión no está publicada
+    return (typeof C.ensure === 'function' ? C.ensure() : Promise.resolve()).then(function () { return Promise.all([B.list(), M.load(null, null, { all: true })]); }).then(function (r) {
+      r = [r[0], { ok: r[1].ok, data: r[1].categories || [], message: r[1].message, network: r[1].network }, r[1]];
       if (my !== st.seq) return;
       var bad = !r[0].ok ? r[0] : !r[1].ok ? r[1] : !r[2].ok ? r[2] : null;
       if (bad) {
@@ -324,17 +334,23 @@
       return loadLog(false).then(function () { if (my !== st.seq) return; UI.clear(SEC); render();
       if (xdlg && xdlg.open) { if (byId(xdlg.dataset.budget)) openDetail(xdlg.dataset.budget); else xdlg.close(); }   // el detalle abierto también se actualiza
       });
+    }).catch(function (e) {   // nunca se queda en «Cargando…»
+      if (my !== st.seq) return;
+      if (soft && st.loaded) { UI.toast.error('No se han podido actualizar los presupuestos.'); return; }
+      UI.show(SEC, 'error', { error: 'carga', text: 'No se han podido cargar los presupuestos (' + String((e && e.message) || e) + '). Recarga la página; si sigue, revisa que estén publicados todos los archivos.', onAction: function (a) { if (a === 'retry') load(); } });
     });
   }
 
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-bg-new],[data-bg-edit],[data-bg-view],[data-bg-detail],[data-bg-alerts-cfg]'); if (!t) return;
+    var t = e.target.closest('[data-bg-new],[data-bg-edit],[data-bg-view],[data-bg-detail],[data-bg-alerts-cfg],[data-bg-tab]'); if (!t) return;
+    if (t.hasAttribute('data-bg-tab')) { App.filters.set(SEC, 'vista', t.dataset.bgTab === 'comparativa' ? 'comparativa' : null); render(); var f = root.querySelector('[data-bg-tab="' + t.dataset.bgTab + '"]'); if (f) f.focus(); return; }
     if (t.hasAttribute('data-bg-alerts-cfg')) openCfg();
     else if (t.hasAttribute('data-bg-detail')) openDetail(t.dataset.bgDetail);
     else if (t.hasAttribute('data-bg-new')) open(null);
     else if (t.hasAttribute('data-bg-edit')) open(t.dataset.bgEdit);
     else { st.view = t.dataset.bgView; render(); var b = root.querySelector('[data-bg-view="' + st.view + '"]'); if (b) b.focus(); }
   });
+  if (window.BudgetCompareView) window.BudgetCompareView.bind(root, function () { render(); });
   document.addEventListener('periodchange', function () { if (App.section() === SEC && st.loaded) { render(); loadLog(true); } });
   document.addEventListener('budgetalertschange', function (e) { if (App.section() === SEC && st.loaded) { (e.detail.fresh || []).forEach(function (a) { st.fresh[a.id] = true; }); loadLog(true); } });
   document.addEventListener('sectionchange', function (e) { if (e.detail.section === SEC) load(true); else st.fresh = {}; });
