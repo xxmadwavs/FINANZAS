@@ -87,3 +87,16 @@ test('personalizado largo: por meses; el último mes cortado se toma en su últi
   assert.deepEqual([...l.cur.points.map(p => [p.iso, p.v])], [['2026-08-31', null], ['2026-09-30', null], ['2026-10-31', 1500], ['2026-11-20', 1400]]);
   assert.match(l.cur.points[3].label, /Noviembre 2026 \(a 20 nov 2026\)/);
 });
+
+test('histórico que se detiene en hoy + gastos previstos: no es un descuadre; la nota dice cuánto suman', () => {
+  // El saldo actual de A ya resta un gasto previsto de 300 (1700 − 300 = 1400); el histórico (hasta hoy) dice 1700
+  const acc2 = [acc('A', '2026-10-01', 1400), acc('B', '2026-10-15', 702.5)];
+  const sin = W.build(acc2, rows, per('mes', { year: 2026, month: 11 }), TODAY);
+  assert.deepEqual([...sin.mismatch], ['A'], 'sin conocer los previstos, parece un descuadre');
+  const con = W.build(acc2, rows, per('mes', { year: 2026, month: 11 }), TODAY, { A: -300 });
+  assert.deepEqual([...con.mismatch], []); assert.equal(con.future, true); assert.equal(con.futureNet, -300);
+  const otro = W.build(acc2, rows, per('mes', { year: 2026, month: 11 }), TODAY, { A: -200 });
+  assert.deepEqual([...otro.mismatch], ['A'], 'si queda diferencia sin explicar, se sigue avisando');
+  const nada = W.build(accounts, rows, per('mes', { year: 2026, month: 11 }), TODAY, {});
+  assert.deepEqual([[...nada.mismatch], nada.future, nada.futureNet], [[], false, 0]);
+});

@@ -238,3 +238,10 @@ test('presupuestos en un periodo de varios meses: límite acumulado de los meses
   assert.deepEqual([r.total.limit, r.total.spent, r.total.months], [2600, 375, 3], '1000 + 800 + 800; sin la transferencia');
   assert.equal(r.cats.length, 2, 'una fila por categoría');
 });
+
+test('movimientos con fecha futura por cuenta (los pendientes no cuentan; una transferencia, en las dos cuentas)', () => {
+  const its = M.build([L('f1', 'pr', '2026-12-20', 'gasto', -300), L('f2', 'pr', '2026-12-21', 'gasto', -50, { status: 'pendiente' }),
+    L('f3', 'tr', '2026-12-24', 'ingreso', 10), L('ft', 'pr', '2026-12-28', 'transferencia', -100, { source: 'transfer' }), L('ft', 'tr', '2026-12-28', 'transferencia', 100, { source: 'transfer' }),
+    L('h', 'pr', '2026-12-07', 'gasto', -5)], cats, accNames);
+  assert.deepEqual({ ...D.futureByAccount(its, TODAY) }, { pr: -400, tr: 110 });
+});
