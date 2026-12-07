@@ -72,7 +72,8 @@ test('estado y meses en que se aplica', () => {
   const s = B.byStatus(budgets, '2026-12-07');
   assert.deepEqual(plain({ a: s.activo.map(b => b.id), p: s.programado.map(b => b.id), f: s.finalizado.map(b => b.id) }), { a: ['t2', 'f1'], p: ['o1'], f: ['t1'] });
   assert.equal(B.rangeText(budgets[0]), 'de enero 2026 a junio 2026');
-  assert.equal(B.rangeText(budgets[1]), 'desde julio 2026, sin fin');
+  assert.equal(B.rangeText(budgets[1]), 'todos los meses desde julio 2026');
+  assert.equal(B.fixed(budgets[1]), true); assert.equal(B.fixed(budgets[0]), false);
 });
 
 const items = [
