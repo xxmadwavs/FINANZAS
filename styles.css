@@ -1402,3 +1402,6 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .bg-fixed { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 #bg-dlg .field[hidden], #bg-a-dlg .field[hidden], #bg-a-dlg .check[hidden] { display: none; }
 .bg-fixed::before { display: none; }
+/* F9.5 · Eliminar presupuesto */
+#bg-dlg .bg-del-btn { margin-right: auto; color: var(--color-error); }
+#presupuestos-root .tx-col-act { white-space: nowrap; }
