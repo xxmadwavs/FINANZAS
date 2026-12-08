@@ -1628,3 +1628,29 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .netbar .notice__title { display: block; }
 .netbar__btn { flex: none; }
 @media (max-width: 640px) { .netbar { flex-wrap: wrap; } .netbar__btn { margin-left: calc(var(--icon-md, 20px) + var(--sp-3)); } }
+
+/* Este dispositivo (Ajustes) */
+.disp-list { display: grid; gap: var(--sp-2); margin: 0; }
+.disp-list > div { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--sp-3); }
+.disp-list dt { color: var(--color-text-secondary); font-size: var(--text-secondary); }
+.disp-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.disp-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+@media (max-width: 560px) { .disp-list > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Movimientos sin enviar (modo sin conexión) */
+.cola-block { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-6); border-color: var(--color-warning); }
+.cola-block__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.cola-block__title { margin: 0; font-size: var(--text-body, 1rem); font-weight: var(--fw-medium); }
+.cola-list, .cola-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.cola-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.cola-row__main { display: grid; gap: 2px; min-width: 0; }
+.cola-row__main .meta { overflow-wrap: anywhere; }
+.cola-row .badge { flex: none; }
+.cola-item { display: grid; gap: var(--sp-2); padding: var(--sp-3) 0; border-top: var(--bw) solid var(--color-border); }
+.cola-item:first-child { border-top: 0; }
+.cola-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cola-err { font-size: var(--text-secondary); }
+.cola-err summary { cursor: pointer; color: var(--color-text-secondary); }
+.cola-err p { margin: var(--sp-1) 0 0; }
+.cola-sub { margin: var(--sp-4) 0 0; font-size: var(--text-secondary); color: var(--color-text-secondary); font-weight: var(--fw-medium); }
+.cola-empty { color: var(--color-text-secondary); }
