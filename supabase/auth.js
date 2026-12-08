@@ -192,6 +192,7 @@
   // Cierra la sesión de este dispositivo. Aunque no haya red, la sesión local se borra siempre.
   function signOut() {
     var u = global.Net ? global.Net.storedUser() : null, os = OS();
+    global.__nudSigningOut = true;   // index.html no redirige al recibir SIGNED_OUT: primero se termina de borrar lo local
     // Las copias locales de ese usuario se borran SIEMPRE al cerrar sesión (con su clave de cifrado)
     function wipe(x) { return os && u ? os.wipeUser(u.id).then(function () { return x; }) : x; }
     return Promise.resolve().then(function () { return auth().signOut({ scope: 'local' }); })

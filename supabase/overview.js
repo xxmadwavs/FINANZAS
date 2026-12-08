@@ -49,8 +49,11 @@
   }
 
   /* accounts: cuentas activas de Accounts.list(); rows: filas de la vista [{account_id, day, balance}] o null si no hay histórico;
-     todayIso: AAAA-MM-DD de hoy. Devuelve { series[], total, notes{} } con t en ms UTC. */
-  function buildHistory(accounts, rows, todayIso) {
+     todayIso: AAAA-MM-DD de hoy. Devuelve { series[], total, notes{} } con t en ms UTC.
+     future (opcional): { accountId: suma de movimientos CONFIRMADOS con fecha posterior a hoy } (ver futureByAccount). El saldo actual
+     (account_balances) ya los incluye y el histórico puede no llegar a ellos: con este dato se compara el saldo de HOY del histórico con
+     saldo actual − previstos, y solo se avisa si de verdad no cuadran (igual que en Inicio). */
+  function buildHistory(accounts, rows, todayIso, future) {
     var tToday = toT(todayIso), byAcc = {}, notes = { mismatch: [], noStart: [], futureStart: [], fallback: rows == null };
     (rows || []).forEach(function (r) { (byAcc[r.account_id] = byAcc[r.account_id] || []).push({ t: toT(r.day), v: Number(r.balance) }); });
 
@@ -64,7 +67,8 @@
         if (open == null || open < tToday) pts.push({ t: tToday, v: a.balance });
       } else if (pts.length) {
         var last = pts[pts.length - 1];
-        if (Math.abs(last.v - a.balance) > 0.005) notes.mismatch.push(a.name);
+        if (future) { var vt = valueAt(pts, tToday); if (vt != null && Math.abs(vt - (a.balance - (future[a.id] || 0))) > 0.005) notes.mismatch.push(a.name); }
+        else if (Math.abs(last.v - a.balance) > 0.005) notes.mismatch.push(a.name);
         if (last.t < tToday) pts.push({ t: tToday, v: last.v });                    // sin movimientos desde entonces: mismo saldo hasta hoy
       }
       if (!pts.length) notes.noStart.push(a.name);
@@ -127,12 +131,27 @@
             if ((r.data || []).length === PAGE && n + 1 < MAX_PAGES) return page(n + 1);
           });
       }
-      return page(0).then(function () { return { ok: true, rows: rows }; });
+      return page(0).then(function () {
+        return loadFuture(c, global.Accounts && global.Accounts.today ? global.Accounts.today() : null).then(function (future) { return { ok: true, rows: rows, future: future }; });
+      });
     }).catch(fail);
+  }
+  // Movimientos confirmados con fecha posterior a hoy, sumados por cuenta (libro account_ledger, con RLS). Si no se puede saber: null.
+  function futureByAccount(rows) {
+    var c = {};
+    (rows || []).forEach(function (r) { if (!/pend/i.test(String(r.status || '')) && r.account_id) c[r.account_id] = (c[r.account_id] || 0) + Math.round(Number(r.signed_amount) * 100); });
+    var out = {}; Object.keys(c).forEach(function (k) { out[k] = c[k] / 100; }); return out;
+  }
+  function loadFuture(c, todayIso) {
+    if (!todayIso) return Promise.resolve(null);
+    var tomorrow = toIso(toT(todayIso) + DAY);
+    return c.from('account_ledger').select('account_id,signed_amount,status').gte('occurred_on', tomorrow).then(function (r) {
+      return r.error ? null : futureByAccount(r.data);
+    }, function () { return null; });
   }
 
   global.AccountsOverview = {
-    summarize: summarize, buildHistory: buildHistory, clip: clip, rangeStart: rangeStart, valueAt: valueAt, loadHistory: loadHistory,
+    summarize: summarize, buildHistory: buildHistory, futureByAccount: futureByAccount, clip: clip, rangeStart: rangeStart, valueAt: valueAt, loadHistory: loadHistory,
     toT: toT, toIso: toIso, DAY: DAY
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.AccountsOverview;

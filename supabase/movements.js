@@ -42,6 +42,8 @@
     descripcion:   'La base de datos exige descripción en las transferencias. Ejecuta el SQL «F5.5-transferencias» en Supabase. No se ha guardado nada.',
     notas:         'Falta una actualización de la base de datos (columna notes en movements). Ejecuta el SQL «F5.2-notas-ingresos» en Supabase. No se ha guardado nada.',
     carga:         'No se han podido cargar los movimientos.',
+    sinConexionTransfer: 'Sin conexión no se pueden registrar transferencias. Inténtalo cuando vuelva la conexión.',
+    sinConexionCambio:   'Sin conexión no se pueden modificar ni eliminar movimientos guardados. Inténtalo cuando vuelva la conexión.',
     noEncontrado:  'No se ha podido modificar: el movimiento ya no existe o no tienes permiso. Recarga la página e inténtalo de nuevo.',
     intereses:     'Este ingreso es un abono de intereses. El importe, la cuenta, la fecha, el estado y la categoría se corrigen desde la ficha de la cuenta (Intereses abonados → Editar), para que el abono y el ingreso no se separen. No se ha guardado nada.',
     categoriaTipo: 'Esa categoría es del otro grupo: un ingreso solo puede llevar una categoría de ingresos y un gasto, una de gastos. No se ha guardado nada.',
@@ -130,6 +132,7 @@
       return { table: 'transfers', row: { user_id: userId, from_account_id: v.fromId, to_account_id: v.toId, amount: v.amount, occurred_on: v.date, description: v.description || null } };
     }
     var row = { user_id: userId, account_id: v.accountId, occurred_on: v.date, type: v.type, amount: v.amount, status: 'confirmado', category_id: v.categoryId || null, description: v.description };
+    if (v.id) row.id = v.id;   // id creado en el dispositivo (UUID): si el mismo envío llega dos veces, la clave primaria impide otra fila
     if (v.notes) row.notes = v.notes;   // solo si se rellena: sin notas no hace falta la columna
     return { table: 'movements', row: row };
   }
@@ -427,15 +430,53 @@
   }
 
   /* Envío con token (values.requestId, ingresos, gastos y transferencias): mientras un envío está en curso, o ya se guardó bien, repetir el mismo token
-     devuelve ese mismo resultado y NO inserta otra fila (doble clic, doble Intro, reenvío del formulario). Si falló, el token se libera y se puede reintentar. */
+     devuelve ese mismo resultado y NO inserta otra fila (doble clic, doble Intro, reenvío del formulario). Si falló, el token se libera y se puede reintentar.
+     Sin conexión (modo sin conexión, supabase/cola.js): un ingreso o un gasto nuevo lleva SIEMPRE un id UUID creado aquí. Si el envío falla por red,
+     se guarda en la cola de este dispositivo con ese MISMO id y se enviará al volver la conexión: si el primer envío sí llegó a Supabase,
+     el reenvío choca con la clave primaria y se comprueba en vez de duplicar. Las transferencias y los cambios necesitan conexión. */
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  function newId() {
+    if (global.crypto && global.crypto.randomUUID) return global.crypto.randomUUID();
+    var b = new Uint8Array(16);
+    if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(b); else for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function sendOrQueue(values) {
+    var v = Object.assign({}, values), movement = v.type === 'ingreso' || v.type === 'gasto';
+    if (movement && !v.id) v.id = UUID.test(String(v.requestId || '')) ? v.requestId : newId();
+    if (!movement && global.navigator && global.navigator.onLine === false) return Promise.resolve({ ok: false, network: true, message: MSG.sinConexionTransfer });
+    return send(v).then(function (r) {
+      if (!r.ok && r.network && !movement) return Object.assign({}, r, { message: MSG.sinConexionTransfer });
+      if (r.ok || !r.network || !movement || !global.SyncQueue || !global.SyncQueue.available) return r;
+      return global.SyncQueue.enqueue(v).then(function (q) { return q.ok ? { ok: true, queued: true, id: v.id } : r; }, function () { return r; });
+    });
+  }
   var sent = {};
   function create(values) {
     var k = values && values.requestId;
-    if (!k) return send(values);
+    if (!k) return sendOrQueue(values);
     if (sent[k]) return sent[k];
-    var p = sent[k] = send(values);
+    var p = sent[k] = sendOrQueue(values);
     p.then(function (r) { if (!r.ok) delete sent[k]; });
     return p;
+  }
+  /* Para la cola (supabase/cola.js): inserta un movimiento ya validado con su id y el usuario indicado (el de la sesión), sin volver a encolar.
+     Devuelve lo mismo que send(): { ok, id } o { ok:false, message, code, network, error }. */
+  function sendQueued(values, userId) {
+    return run(function () {
+      var v = Object.assign({}, values);
+      var cat = v.categoryId === INTEREST_OPTION ? ensureInterestCategory(userId) : Promise.resolve(v.categoryId || null);
+      return cat.then(function (categoryId) {
+        v.categoryId = categoryId;
+        var ins = buildInsert(v, userId);
+        return db().from('movements').insert(ins.row).select('id').single().then(function (r) {
+          if (r.error) throw r.error;
+          return { ok: true, id: r.data.id };
+        });
+      });
+    });
   }
 
   /* Una fila para editarla. kind: 'movimiento' (ingreso o gasto) | 'transferencia'. Se lee de movements / transfers (no del libro), que tienen todos los campos.
@@ -499,5 +540,9 @@
     });
   }
 
-  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create, loadOne: loadOne, update: update, remove: remove }, pure);
+  // Sin conexión, modificar o eliminar lo ya guardado no se encola: se explica que hace falta conexión
+  function needsConnection(p) { return p.then(function (r) { return !r.ok && r.network ? Object.assign({}, r, { message: MSG.sinConexionCambio }) : r; }); }
+  function updateOnline() { return needsConnection(update.apply(null, arguments)); }
+  function removeOnline() { return needsConnection(remove.apply(null, arguments)); }
+  global.Movements = Object.assign({ messages: MSG, load: load, create: create, createTransfer: create, loadOne: loadOne, update: updateOnline, remove: removeOnline, sendQueued: sendQueued, INTEREST_OPTION: INTEREST_OPTION }, pure);
 })(typeof window !== 'undefined' ? window : globalThis);

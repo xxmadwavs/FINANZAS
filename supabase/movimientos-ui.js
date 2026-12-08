@@ -334,10 +334,17 @@
     if (!v.ok) { if (first) first.focus(); return; }
     var editing = form.editId, row = form.editRow, label = editing ? 'Guardar cambios' : 'Guardar';
     busy = true; $('mv-save').disabled = true; $('mv-save').textContent = 'Guardando…';
-    (editing ? M.update('movimiento', editing, v.values, { clearNotes: !!(row && row.hasNotes) }) : M.create(v.values)).then(function (r) {
+    // Nombres de cuenta y categoría solo para mostrarlo si se queda sin enviar (no van a Supabase)
+    var named = editing ? v.values : Object.assign({}, v.values, { accountName: (data.accounts.filter(function (a) { return a.id === v.values.accountId; })[0] || {}).name || '',
+      categoryName: (catById(v.values.categoryId) || {}).name || '' });
+    (editing ? M.update('movimiento', editing, v.values, { clearNotes: !!(row && row.hasNotes) }) : M.create(named)).then(function (r) {
       busy = false; $('mv-save').disabled = false; $('mv-save').textContent = label;
       if (!r.ok) { UI.toast.error(r.message); return; }
       dlg.close();
+      if (r.queued) {   // sin conexión: guardado solo en este dispositivo (supabase/cola.js)
+        UI.toast('warning', 'Se ha guardado en este dispositivo y se enviará cuando vuelva la conexión. Hasta entonces no cuenta en saldos ni informes.', { title: (v.values.type === 'gasto' ? 'Gasto' : 'Ingreso') + ' sin enviar' });
+        return;
+      }
       UI.toast('success', editing ? 'Cambios guardados.' : movementMessage(v.values));
       document.dispatchEvent(new CustomEvent('movementschange'));
     });

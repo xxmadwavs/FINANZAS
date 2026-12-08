@@ -131,7 +131,7 @@
     if (hist.status === 'idle' || hist.status === 'loading') {
       return '<section class="card chart" aria-labelledby="ov-evo-t" aria-busy="true">' + head('Saldos') + '<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Cargando evolución…</div></section>';
     }
-    var h = O.buildHistory(sorted(accounts).filter(function (a) { return !a.isArchived; }), hist.rows, A.today()), notes = '', fallback = hist.rows == null;
+    var h = O.buildHistory(sorted(accounts).filter(function (a) { return !a.isArchived; }), hist.rows, A.today(), hist.future || null), notes = '', fallback = hist.rows == null;
     // h.series sigue el orden de las tarjetas (idx), así los colores coinciden
     var list = seriesToShow(h);
     shown = list;
@@ -197,7 +197,7 @@
     if (hist.status === 'idle') { hist.status = 'loading'; renderEvo(); }
     return O.loadHistory().then(function (r) {
       if (my !== token) return;                                        // llegó otra carga más reciente
-      if (r.ok) hist = { status: 'ok', rows: r.rows, message: '' };
+      if (r.ok) hist = { status: 'ok', rows: r.rows, future: r.future || null, message: '' };
       else hist = { status: r.pending ? 'pending' : 'error', rows: null, message: r.message };
       renderEvo();
     });
