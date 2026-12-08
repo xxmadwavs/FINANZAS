@@ -1618,3 +1618,13 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .rc-hist-seg { flex-wrap: wrap; }
 .rc-pend .check[hidden] { display: none; }
 #recurrentes-root .oc-actions { justify-content: flex-end; }
+
+/* Aviso de instalación (toast informativo con dos acciones) */
+.install-notice__actions, .toast-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+/* Aviso de conexión (sin conexión / conexión recuperada) */
+.netbar { margin-bottom: var(--sp-6); align-items: center; }
+.netbar > span { flex: 1; min-width: 0; }
+.netbar .notice__title { display: block; }
+.netbar__btn { flex: none; }
+@media (max-width: 640px) { .netbar { flex-wrap: wrap; } .netbar__btn { margin-left: calc(var(--icon-md, 20px) + var(--sp-3)); } }

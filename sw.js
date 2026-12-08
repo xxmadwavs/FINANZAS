@@ -2,20 +2,24 @@
    · Qué NO toca (el navegador lo gestiona como siempre): peticiones a otros dominios (Supabase: datos, autenticación, tokens),
      peticiones que no son GET, y respuestas que no sean 200 «normales» del mismo origen o que digan no-store / private.
      Los datos financieros, la sesión y los tokens nunca pasan por aquí ni se guardan en la caché.
-   · Estrategias:
-       – Páginas (navegación): red primero; sin conexión, la última copia guardada de esa página (o index.html); si no hay, aviso «Sin conexión».
-       – Archivos con versión (?v=…): caché primero. Cada versión es una URL distinta, así que nunca se sirve una antigua.
-       – Fuentes, iconos e imágenes: caché primero y se refrescan en segundo plano.
-       – El resto del mismo origen (config.js, archivos sin versión, manifiesto): red primero; la caché solo si no hay conexión.
-       – Las páginas se guardan SIN la parte ?… de la dirección (ahí podría venir un código de inicio de sesión).
-   · Versiones: VERSION debe coincidir con el ?v= de index.html (scripts/build.mjs lo comprueba al publicar).
-     Al activarse una versión nueva se borran las cachés anteriores. */
+     Tampoco toca IndexedDB (copias sin conexión y cola de movimientos pendientes) ni localStorage (sesión): una actualización no los borra.
+   · Versiones: cada versión tiene SU caché (nud-static-<VERSION>) con todo lo necesario, y solo sirve lo suyo:
+       – Páginas, archivos con versión (?v=…), fuentes, iconos y manifiesto: de la caché de esta versión. Así nunca se mezclan
+         una página de una versión con archivos de otra. Si algo no está en la caché, se pide a la red (sin guardarlo).
+       – config.js (se genera al publicar): red primero; la copia de esta versión solo si no hay conexión.
+       – Sin conexión y sin copia de la página: aviso «Sin conexión».
+   · Actualizaciones (ver sw-registro.js y supabase/actualizacion-ui.js):
+       1. El navegador detecta un sw.js distinto (VERSION cambia; al publicar, scripts/build.mjs le añade una huella del contenido).
+       2. La versión nueva se INSTALA descargando todos sus archivos. Si falta uno solo, la instalación falla y sigue la actual.
+       3. Queda ESPERANDO: no toma el control sola (nada de recargas a mitad de uso). La app avisa y la usuaria decide.
+          Si se cierran todas las pestañas, el navegador la activa al volver a abrir.
+       4. Al confirmar, la página envía {type:'SKIP_WAITING'}; al activarse se borran las cachés de versiones anteriores y la página recarga.
+   · VERSION debe coincidir con el ?v= de las páginas (scripts/build.mjs lo comprueba). */
 'use strict';
 
-var VERSION = '20261207r';
+var VERSION = '20261208b';
 var PREFIX = 'nud-';
-var STATIC = PREFIX + 'static-' + VERSION;      // estructura precargada + archivos con versión
-var RUNTIME = PREFIX + 'runtime-' + VERSION;    // copias de páginas y archivos sin versión, para cuando no haya conexión
+var STATIC = PREFIX + 'static-' + VERSION;
 
 // Estructura imprescindible para abrir la app (las rutas son relativas a la carpeta de sw.js)
 var SHELL = ['./', 'index.html', 'acceso.html', 'error.html', 'guia.html', 'config.js', 'manifest.webmanifest', 'logo.svg', 'sprite.svg',
@@ -27,7 +31,8 @@ var VERSIONED = ['styles.css', 'states.js', 'sw-registro.js'].concat([
   'savings', 'ahorros-ui', 'dashboard', 'worth-history', 'patrimonio-ui', 'resumen-cuentas-ui', 'ultimos-movimientos-ui', 'resumen-ahorros-ui',
   'resumen-presupuestos-ui', 'dash-period', 'periodo-ui', 'inicio-ui', 'goals', 'objetivos-ui', 'categorias-ui', 'budgets', 'budget-alerts',
   'budget-compare', 'comparativa-ui', 'presupuestos-ui', 'recurrences', 'recurring-occurrences', 'pendientes-ui', 'recurrentes-ui', 'ficha',
-  'cuentas-ui', 'transfers-ui', 'movimientos-ui'
+  'cuentas-ui', 'transfers-ui', 'movimientos-ui', 'instalar', 'instalar-ui', 'offline-policy', 'offline-store', 'conexion', 'conexion-ui',
+  'actualizacion-ui'
 ].map(function (n) { return 'supabase/' + n + '.js'; })).map(function (f) { return f + '?v=' + VERSION; });
 
 /* Decide qué hacer con una petición (función pura: se prueba en tests/sw.test.mjs).
@@ -39,7 +44,7 @@ function route(r) {
   if (r.mode === 'navigate' || r.destination === 'document') return 'pagina';
   if (/\/config\.js$/.test(u.pathname)) return 'red';    // se genera al publicar: siempre la de la red si hay conexión
   if (u.searchParams.has('v')) return 'version';
-  if (/\.(woff2?|png|svg|ico|webp|jpg|jpeg)$/i.test(u.pathname)) return 'recurso';
+  if (/\.(woff2?|png|svg|ico|webp|jpg|jpeg|webmanifest)$/i.test(u.pathname)) return 'recurso';
   return 'red';
 }
 // Solo se guardan respuestas 200 del mismo origen que no pidan expresamente no guardarse
@@ -48,24 +53,36 @@ function storable(res) {
   var cc = (res.headers.get('Cache-Control') || '').toLowerCase();
   return !/no-store|private/.test(cc);
 }
+// Cachés que sobran al activarse esta versión: todas las de la app menos la suya (las de otros prefijos no se tocan)
+function obsolete(keys, current) {
+  return keys.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== current; });
+}
 
 if (typeof self !== 'undefined' && self.addEventListener && typeof caches !== 'undefined') {
   self.addEventListener('install', function (e) {
+    // TODO o nada: si un archivo falla, la instalación falla (la versión actual sigue funcionando y el navegador lo reintentará)
     e.waitUntil(caches.open(STATIC).then(function (c) {
-      // Uno a uno: si falta un archivo, el resto se guarda igual y se avisa en la consola
       return Promise.all(SHELL.concat(VERSIONED).map(function (path) {
         return fetch(new Request(path, { cache: 'reload' })).then(function (res) {
-          if (storable(res)) return c.put(path, res);
-          console.warn('[SW] No se ha precargado', path, res.status);
-        }).catch(function (err) { console.warn('[SW] No se ha precargado', path, err && err.message); });
+          if (!storable(res)) throw new Error('No se ha podido descargar ' + path + ' (' + res.status + ')');
+          return c.put(path, res);
+        });
       }));
-    }).then(function () { return self.skipWaiting(); }));          // la versión nueva toma el control sin esperar
+    }).catch(function (err) {
+      return caches.delete(STATIC).then(function () { throw err; });   // nada a medias
+    }));
+    // Sin skipWaiting(): la versión nueva espera a que la usuaria confirme (o a que se cierren todas las pestañas)
+  });
+
+  self.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type === 'SKIP_WAITING') self.skipWaiting();
+    if (d.type === 'GET_VERSION' && e.ports && e.ports[0]) e.ports[0].postMessage({ version: VERSION });
   });
 
   self.addEventListener('activate', function (e) {
     e.waitUntil(caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== STATIC && k !== RUNTIME; })
-        .map(function (k) { return caches.delete(k); }));             // fuera las cachés de versiones anteriores
+      return Promise.all(obsolete(keys, STATIC).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); }));
   });
 
@@ -77,17 +94,16 @@ if (typeof self !== 'undefined' && self.addEventListener && typeof caches !== 'u
       '<button onclick="location.reload()" style="background:#C88796;color:#080808;border:0;border-radius:8px;padding:10px 18px;font:inherit;cursor:pointer">Reintentar</button></div>',
       { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
-  function save(cacheName, req, res, key) {
-    if (storable(res)) { var copy = res.clone(); caches.open(cacheName).then(function (c) { return c.put(key || req, copy); }); }
-    return res;
+  // De la caché de ESTA versión (nunca de otra). ignoreSearch: páginas con ?periodo=…, ?code=…; recursos sin versión.
+  function own(req, ignoreSearch) {
+    return caches.open(STATIC).then(function (c) { return c.match(req, { ignoreSearch: !!ignoreSearch }); });
   }
-  // Se pregunta siempre al servidor (no-cache) para no quedarse con una página o config.js antiguos de la caché HTTP
+  // Red sin la caché HTTP (no-cache: el servidor confirma que no hay nada más nuevo)
   function fresh(req) {
     return fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
       return res.redirected ? Response.redirect(res.url, 302) : res;
     });
   }
-  function pageKey(url) { var u = new URL(url); return u.origin + u.pathname; }   // sin ?… ni #…
 
   self.addEventListener('fetch', function (e) {
     var req = e.request;
@@ -95,32 +111,22 @@ if (typeof self !== 'undefined' && self.addEventListener && typeof caches !== 'u
     if (kind === 'ignorar') return;                                   // el navegador la gestiona sin pasar por aquí
 
     if (kind === 'pagina') {
-      e.respondWith(fresh(req).then(function (res) { return save(RUNTIME, req, res, pageKey(req.url)); }).catch(function () {
-        return caches.match(pageKey(req.url), { ignoreSearch: true }).then(function (hit) {
-          return hit || caches.match('index.html').then(function (idx) { return idx || offline(); });
-        });
+      e.respondWith(own(req.url, true).then(function (hit) {
+        return hit || fresh(req).catch(function () { return offline(); });
       }));
       return;
     }
-    if (kind === 'version') {
-      e.respondWith(caches.match(req).then(function (hit) {
-        return hit || fetch(req).then(function (res) { return save(STATIC, req, res); });
+    if (kind === 'version' || kind === 'recurso') {
+      e.respondWith(own(req, kind === 'recurso').then(function (hit) {
+        return hit || fetch(req);                                     // fuera de la precarga: la red, sin guardarlo
       }).catch(function () { return Response.error(); }));
       return;
     }
-    if (kind === 'recurso') {
-      e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (hit) {
-        var fresh = fetch(req).then(function (res) { return save(RUNTIME, req, res); }).catch(function () { return hit || Response.error(); });
-        if (hit) { e.waitUntil(fresh.then(function () {}, function () {})); return hit; }
-        return fresh;
-      }));
-      return;
-    }
-    // 'red': config.js, archivos sin versión, manifiesto
-    e.respondWith(fresh(req).then(function (res) { return save(RUNTIME, req, res); }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || Response.error(); });
+    // 'red': config.js y archivos sueltos del mismo origen
+    e.respondWith(fresh(req).catch(function () {
+      return own(req, true).then(function (hit) { return hit || Response.error(); });
     }));
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { route: route, storable: storable, VERSION: VERSION, SHELL: SHELL, VERSIONED: VERSIONED };
+if (typeof module !== 'undefined' && module.exports) module.exports = { route: route, storable: storable, obsolete: obsolete, VERSION: VERSION, SHELL: SHELL, VERSIONED: VERSIONED, PREFIX: PREFIX };

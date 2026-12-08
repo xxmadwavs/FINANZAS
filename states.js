@@ -165,6 +165,7 @@
 
   /* ---------- Conexión: avisa al perderla y al recuperarla ---------- */
   function watchConnection() {
+    if (document.getElementById('netbar')) return;   // la app tiene su propio aviso de conexión (conexion-ui.js)
     var offline = null;
     function lost() { if (offline && offline.parentNode) return; offline = toast('warning', 'Es posible que algunos datos no se actualicen hasta que se recupere.', { title: 'Sin conexión', duration: 0 }); }
     function back() { if (offline) { dismiss(offline); offline = null; toast('success', 'Conexión recuperada.'); } }

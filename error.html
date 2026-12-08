@@ -11,7 +11,11 @@
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css">
+  <meta name="application-name" content="Ni un Duro">
+  <meta name="apple-mobile-web-app-title" content="Ni un Duro">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="stylesheet" href="styles.css?v=20261208b">
 </head>
 <body>
 <main class="state-page" id="main">
@@ -27,7 +31,7 @@
     </div>
   </div>
 </main>
-<script src="states.js"></script>
+<script src="states.js?v=20261208b"></script>
 <script>
 (function () {
   // Tipos: general (por defecto) · no-encontrada · conexion · acceso  →  error.html?tipo=conexion
@@ -41,6 +45,6 @@
   document.getElementById('err-retry').addEventListener('click', function () { location.reload(); });
 })();
 </script>
-<script src="sw-registro.js"></script>
+<script src="sw-registro.js?v=20261208b"></script>
 </body>
 </html>

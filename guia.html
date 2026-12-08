@@ -13,8 +13,12 @@
 
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261208b">
   <link rel="manifest" href="manifest.webmanifest">
+  <meta name="application-name" content="Ni un Duro">
+  <meta name="apple-mobile-web-app-title" content="Ni un Duro">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
 </head>
 <body>
 <!-- Logo «Ni un Duro» dentro de la página: no depende de cargar logo.svg (que sigue siendo el icono de la pestaña) -->
@@ -605,6 +609,6 @@
     d.addEventListener('close', function () { if (d._skip) { d._skip = false; return; } d.classList.add('modal--inline'); d.show(); });
   });
 </script>
-<script src="sw-registro.js"></script>
+<script src="sw-registro.js?v=20261208b"></script>
 </body>
 </html>
