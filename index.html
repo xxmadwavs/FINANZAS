@@ -12,7 +12,7 @@
 
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261208b">
+  <link rel="stylesheet" href="styles.css?v=20261208c">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="application-name" content="Ni un Duro">
   <meta name="apple-mobile-web-app-title" content="Ni un Duro">
@@ -94,7 +94,7 @@
     <!-- Área principal de contenido: aquí se incorporarán las secciones -->
     <main class="main" id="main">
       <p class="visually-hidden" id="period-status" aria-live="polite"></p>
-      <div class="notice notice--warning netbar" id="netbar" role="status" aria-live="polite" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span><span class="notice__title" id="netbar-title">Sin conexión</span><span id="netbar-text"></span></span><button type="button" class="btn btn--secondary btn--sm netbar__btn" id="netbar-reload" hidden>Volver a cargar</button></div>
+      <div class="notice notice--warning netbar" id="netbar" role="status" aria-live="polite" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span><span class="notice__title" id="netbar-title">Sin conexión</span><span id="netbar-text"></span></span><button type="button" class="btn btn--secondary btn--sm netbar__btn" id="netbar-queue" data-cola-open hidden>Ver</button><button type="button" class="btn btn--secondary btn--sm netbar__btn" id="netbar-reload" hidden>Volver a cargar</button></div>
       <noscript><div class="notice notice--warning"><svg class="icon" aria-hidden="true" focusable="false"><use href="sprite.svg#i-warning"/></svg><span><span class="notice__title">Se necesita JavaScript</span>Activa JavaScript para navegar entre las secciones.</span></div></noscript>
 
       <!-- Cada sección tiene su propio espacio de contenido (data-section). Solo se muestra el de la ruta activa. -->
@@ -126,6 +126,8 @@
       <div class="content" id="sec-movimientos" data-section="movimientos" hidden>
         <!-- F10.1: pestañas Movimientos / Recurrentes; las pinta supabase/recurrentes-ui.js -->
         <div id="movimientos-tabs"></div>
+        <!-- Modo sin conexión (etapa 2): ingresos y gastos guardados en este dispositivo que aún no están en Supabase; lo rellena supabase/cola-ui.js -->
+        <div id="cola-root" hidden></div>
         <!-- F5.1: lo rellena supabase/movimientos-ui.js -->
         <div id="movimientos-root"></div>
         <!-- F10.3: movimientos pendientes generados desde recurrencias; lo rellena supabase/pendientes-ui.js -->
@@ -171,9 +173,15 @@
       </div>
       <div class="content" id="sec-ajustes" data-section="ajustes" hidden>
         <div class="layout">
-          <section class="card slot slot--tall col-12" aria-label="Contenido de Ajustes">
-            <span class="label">Ajustes</span>
-            <span class="meta">Espacio reservado para el contenido de esta sección</span>
+          <section class="card card--stack col-12" aria-labelledby="disp-title" id="disp-card">
+            <span class="label" id="disp-title">Este dispositivo</span>
+            <dl class="disp-list">
+              <div><dt>Versión de la app</dt><dd id="disp-version">—</dd></div>
+              <div><dt>Datos para usar sin conexión</dt><dd id="disp-offline">—</dd></div>
+              <div><dt>Movimientos sin enviar</dt><dd id="disp-queue">—</dd></div>
+            </dl>
+            <div class="disp-actions"><button type="button" class="btn btn--secondary btn--sm" id="disp-ver">Ver movimientos sin enviar</button><button type="button" class="btn btn--ghost btn--sm" id="disp-borrar">Borrar datos guardados</button></div>
+            <p class="meta">La copia para usar sin conexión está cifrada y se borra sola al cerrar sesión o tras 30 días sin conexión. Los movimientos sin enviar se conservan hasta que se envían o los descartas.</p>
           </section>
         </div>
         <div class="layout">
@@ -229,13 +237,14 @@
   </dialog>
 </div>
 
-<script src="config.js?v=20261208b"></script>
-<script src="supabase/supabase.js?v=20261208b"></script>
-<script src="supabase/offline-policy.js?v=20261208b"></script>
-<script src="supabase/offline-store.js?v=20261208b"></script>
-<script src="supabase/conexion.js?v=20261208b"></script>
-<script src="supabase/client.js?v=20261208b"></script>
-<script src="supabase/auth.js?v=20261208b"></script>
+<script src="config.js?v=20261208c"></script>
+<script src="supabase/supabase.js?v=20261208c"></script>
+<script src="supabase/offline-policy.js?v=20261208c"></script>
+<script src="supabase/offline-store.js?v=20261208c"></script>
+<script src="supabase/conexion.js?v=20261208c"></script>
+<script src="supabase/cola.js?v=20261208c"></script>
+<script src="supabase/client.js?v=20261208c"></script>
+<script src="supabase/auth.js?v=20261208c"></script>
 <script>
 /* Guardia de sesión (F3.2): sin sesión válida no se muestra nada y se redirige al acceso. */
 (function () {
@@ -250,14 +259,14 @@
     root.classList.remove('auth-pending');
   });
   Auth.onChange(function (event) {
-    if (event !== 'SIGNED_OUT') return;
+    if (event !== 'SIGNED_OUT' || window.__nudSigningOut) return;   // cierre pedido desde Ajustes: Auth.signOut borra lo local y redirige
     // La sesión ha terminado (cierre o caducidad): fuera las copias locales de ese usuario antes de salir
     if (uid && window.OfflineStore) OfflineStore.wipeUser(uid, { keepQueue: true }).then(function () { go('acceso.html'); }); else go('acceso.html');
   });
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });   // «atrás» tras cerrar sesión
 })();
 </script>
-<script src="states.js?v=20261208b"></script>
+<script src="states.js?v=20261208c"></script>
 <script>
 (function () {
   var MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -445,54 +454,55 @@
   showSection(routeFromHash(), false);
 })();
 </script>
-<script src="supabase/diagnostico.js?v=20261208b"></script>
-<script src="supabase/cuenta.js?v=20261208b"></script>
-<script src="supabase/accounts.js?v=20261208b"></script>
-<script src="supabase/categories.js?v=20261208b"></script>
-<script src="supabase/movements.js?v=20261208b"></script>
-<script src="supabase/interests.js?v=20261208b"></script>
-<script src="supabase/intereses-ui.js?v=20261208b"></script>
-<script src="supabase/interest-history.js?v=20261208b"></script>
-<script src="supabase/historial-intereses-ui.js?v=20261208b"></script>
-<script src="supabase/interest-estimate.js?v=20261208b"></script>
-<script src="supabase/interest-auto.js?v=20261208b"></script>
-<script src="supabase/estimacion-ui.js?v=20261208b"></script>
-<script src="supabase/remuneration-summary.js?v=20261208b"></script>
-<script src="supabase/remuneracion-ui.js?v=20261208b"></script>
-<script src="supabase/overview.js?v=20261208b"></script>
-<script src="supabase/overview-ui.js?v=20261208b"></script>
-<script src="supabase/savings.js?v=20261208b"></script>
-<script src="supabase/ahorros-ui.js?v=20261208b"></script>
-<script src="supabase/dashboard.js?v=20261208b"></script>
-<script src="supabase/worth-history.js?v=20261208b"></script>
-<script src="supabase/patrimonio-ui.js?v=20261208b"></script>
-<script src="supabase/resumen-cuentas-ui.js?v=20261208b"></script>
-<script src="supabase/ultimos-movimientos-ui.js?v=20261208b"></script>
-<script src="supabase/resumen-ahorros-ui.js?v=20261208b"></script>
-<script src="supabase/resumen-presupuestos-ui.js?v=20261208b"></script>
-<script src="supabase/dash-period.js?v=20261208b"></script>
-<script src="supabase/periodo-ui.js?v=20261208b"></script>
-<script src="supabase/inicio-ui.js?v=20261208b"></script>
-<script src="supabase/goals.js?v=20261208b"></script>
-<script src="supabase/objetivos-ui.js?v=20261208b"></script>
-<script src="supabase/categorias-ui.js?v=20261208b"></script>
-<script src="supabase/budgets.js?v=20261208b"></script>
-<script src="supabase/budget-alerts.js?v=20261208b"></script>
-<script src="supabase/budget-compare.js?v=20261208b"></script>
-<script src="supabase/comparativa-ui.js?v=20261208b"></script>
-<script src="supabase/presupuestos-ui.js?v=20261208b"></script>
-<script src="supabase/recurrences.js?v=20261208b"></script>
-<script src="supabase/recurring-occurrences.js?v=20261208b"></script>
-<script src="supabase/pendientes-ui.js?v=20261208b"></script>
-<script src="supabase/recurrentes-ui.js?v=20261208b"></script>
-<script src="supabase/ficha.js?v=20261208b"></script>
-<script src="supabase/cuentas-ui.js?v=20261208b"></script>
-<script src="supabase/transfers-ui.js?v=20261208b"></script>
-<script src="supabase/movimientos-ui.js?v=20261208b"></script>
-<script src="supabase/conexion-ui.js?v=20261208b"></script>
-<script src="supabase/instalar.js?v=20261208b"></script>
-<script src="supabase/instalar-ui.js?v=20261208b"></script>
-<script src="supabase/actualizacion-ui.js?v=20261208b"></script>
-<script src="sw-registro.js?v=20261208b"></script>
+<script src="supabase/diagnostico.js?v=20261208c"></script>
+<script src="supabase/cuenta.js?v=20261208c"></script>
+<script src="supabase/accounts.js?v=20261208c"></script>
+<script src="supabase/categories.js?v=20261208c"></script>
+<script src="supabase/movements.js?v=20261208c"></script>
+<script src="supabase/interests.js?v=20261208c"></script>
+<script src="supabase/intereses-ui.js?v=20261208c"></script>
+<script src="supabase/interest-history.js?v=20261208c"></script>
+<script src="supabase/historial-intereses-ui.js?v=20261208c"></script>
+<script src="supabase/interest-estimate.js?v=20261208c"></script>
+<script src="supabase/interest-auto.js?v=20261208c"></script>
+<script src="supabase/estimacion-ui.js?v=20261208c"></script>
+<script src="supabase/remuneration-summary.js?v=20261208c"></script>
+<script src="supabase/remuneracion-ui.js?v=20261208c"></script>
+<script src="supabase/overview.js?v=20261208c"></script>
+<script src="supabase/overview-ui.js?v=20261208c"></script>
+<script src="supabase/savings.js?v=20261208c"></script>
+<script src="supabase/ahorros-ui.js?v=20261208c"></script>
+<script src="supabase/dashboard.js?v=20261208c"></script>
+<script src="supabase/worth-history.js?v=20261208c"></script>
+<script src="supabase/patrimonio-ui.js?v=20261208c"></script>
+<script src="supabase/resumen-cuentas-ui.js?v=20261208c"></script>
+<script src="supabase/ultimos-movimientos-ui.js?v=20261208c"></script>
+<script src="supabase/resumen-ahorros-ui.js?v=20261208c"></script>
+<script src="supabase/resumen-presupuestos-ui.js?v=20261208c"></script>
+<script src="supabase/dash-period.js?v=20261208c"></script>
+<script src="supabase/periodo-ui.js?v=20261208c"></script>
+<script src="supabase/inicio-ui.js?v=20261208c"></script>
+<script src="supabase/goals.js?v=20261208c"></script>
+<script src="supabase/objetivos-ui.js?v=20261208c"></script>
+<script src="supabase/categorias-ui.js?v=20261208c"></script>
+<script src="supabase/budgets.js?v=20261208c"></script>
+<script src="supabase/budget-alerts.js?v=20261208c"></script>
+<script src="supabase/budget-compare.js?v=20261208c"></script>
+<script src="supabase/comparativa-ui.js?v=20261208c"></script>
+<script src="supabase/presupuestos-ui.js?v=20261208c"></script>
+<script src="supabase/recurrences.js?v=20261208c"></script>
+<script src="supabase/recurring-occurrences.js?v=20261208c"></script>
+<script src="supabase/pendientes-ui.js?v=20261208c"></script>
+<script src="supabase/recurrentes-ui.js?v=20261208c"></script>
+<script src="supabase/ficha.js?v=20261208c"></script>
+<script src="supabase/cuentas-ui.js?v=20261208c"></script>
+<script src="supabase/transfers-ui.js?v=20261208c"></script>
+<script src="supabase/movimientos-ui.js?v=20261208c"></script>
+<script src="supabase/conexion-ui.js?v=20261208c"></script>
+<script src="supabase/cola-ui.js?v=20261208c"></script>
+<script src="supabase/instalar.js?v=20261208c"></script>
+<script src="supabase/instalar-ui.js?v=20261208c"></script>
+<script src="supabase/actualizacion-ui.js?v=20261208c"></script>
+<script src="sw-registro.js?v=20261208c"></script>
 </body>
 </html>
