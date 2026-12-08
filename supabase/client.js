@@ -52,7 +52,19 @@
   var client = null;
   if (!problem) {
     if (global.supabase && typeof global.supabase.createClient === 'function') {
-      client = global.supabase.createClient(url, key, { auth: { storageKey: 'finanzas.auth', detectSessionInUrl: false } });
+      // Sin conexión (conexion.js): lecturas propias guardadas cifradas en este dispositivo; si no está cargado, la red de siempre
+      var opts = { auth: { storageKey: 'finanzas.auth', detectSessionInUrl: false } };
+      if (global.Net && global.Net.fetchFor) opts.global = { fetch: global.Net.fetchFor(url) };
+      client = global.supabase.createClient(url, key, opts);
+      // Sin red y con el token caducado: no esperar a los reintentos de renovación (ver Net.skipRefresh). Sin sesión válida,
+      // Supabase no aceptará nada; las lecturas se responden con las copias locales del usuario guardado.
+      if (global.Net && global.Net.skipRefresh) {
+        var getSession = client.auth.getSession.bind(client.auth);
+        client.auth.getSession = function () {
+          if (global.Net.skipRefresh()) { var e = new TypeError('Failed to fetch'); return Promise.resolve({ data: { session: null }, error: e }); }
+          return getSession();
+        };
+      }
     } else {
       problem = 'red';   // la librería no se ha cargado
     }

@@ -109,17 +109,43 @@
   function getSession() {
     return run(function () {
       return auth().getSession().then(function (r) {
-        if (r.error) return fail(r.error);
+        if (r.error) return offlineSession(r.error) || fail(r.error);
         return { ok: true, session: r.data.session || null, user: r.data.session ? r.data.session.user : null };
       });
     });
   }
+  /* Sin red y con la sesión caducada no se puede renovar el token. Si este navegador tiene guardada la sesión de un usuario
+     (y el módulo sin conexión está cargado), se sigue como ese usuario en MODO SIN CONEXIÓN: session = null (no hay token válido),
+     así que Supabase no aceptará nada hasta que vuelva la red y se renueve; solo se pueden leer sus copias locales. */
+  function offlineSession(err) {
+    if (!isNetwork(err) || !global.Net || !global.OfflineStore || !global.OfflineStore.available) return null;
+    var u = global.Net.storedUser();
+    return u ? { ok: true, offline: true, session: null, user: { id: u.id, email: u.email } } : null;
+  }
+  function OS() { return global.OfflineStore && global.OfflineStore.available ? global.OfflineStore : null; }
 
   /* Guardia de las páginas privadas: { ok:true, session } o { ok:false, to:'dirección' }. */
   function guard() {
     if (!Supa || !Supa.configured) return Promise.resolve({ ok: false, to: LOGIN, reason: 'sin-configurar' });
     return getSession().then(function (r) {
-      if (r.ok && r.session) return { ok: true, session: r.session, user: r.user };
+      var os = OS();
+      if (r.ok && r.session && os && global.navigator && global.navigator.onLine === false) {
+        // Token aún válido pero sin red: igual que el modo sin conexión (solo si hay datos guardados de ese usuario)
+        return os.info(r.user.id).then(function (i) {
+          return i.reads ? { ok: true, offline: true, session: r.session, user: r.user } : { ok: false, to: 'error.html?tipo=conexion', reason: 'red' };
+        });
+      }
+      if (r.ok && r.session) {
+        // Con conexión: fuera las copias locales de otros usuarios de este navegador y las caducadas
+        if (os) os.wipeOthers(r.user.id, { keepQueue: true }).then(function () { return os.purge(); }).then(function () { return os.touch(r.user.id); });
+        return { ok: true, session: r.session, user: r.user };
+      }
+      if (r.ok && r.offline) {
+        // Sin conexión: solo si hay datos guardados de ese usuario; si no, la pantalla de «sin conexión» de siempre
+        return OS().info(r.user.id).then(function (i) {
+          return i.reads ? { ok: true, offline: true, session: null, user: r.user } : { ok: false, to: 'error.html?tipo=conexion', reason: 'red' };
+        });
+      }
       if (!r.ok && r.network) return { ok: false, to: 'error.html?tipo=conexion', reason: 'red' };
       return { ok: false, to: LOGIN, reason: 'sin-sesion' };
     });
@@ -165,9 +191,12 @@
   }
   // Cierra la sesión de este dispositivo. Aunque no haya red, la sesión local se borra siempre.
   function signOut() {
+    var u = global.Net ? global.Net.storedUser() : null, os = OS();
+    // Las copias locales de ese usuario se borran SIEMPRE al cerrar sesión (con su clave de cifrado)
+    function wipe(x) { return os && u ? os.wipeUser(u.id).then(function () { return x; }) : x; }
     return Promise.resolve().then(function () { return auth().signOut({ scope: 'local' }); })
-      .then(function (r) { clearLocal(); return r && r.error && !isNetwork(r.error) ? { ok: true, warning: friendly(r.error) } : { ok: true }; },
-            function () { clearLocal(); return { ok: true }; });
+      .then(function (r) { clearLocal(); return wipe(r && r.error && !isNetwork(r.error) ? { ok: true, warning: friendly(r.error) } : { ok: true }); },
+            function () { clearLocal(); return wipe({ ok: true }); });
   }
 
   function resetPassword(email) {
