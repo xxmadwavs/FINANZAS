@@ -17,7 +17,7 @@
    · VERSION debe coincidir con el ?v= de las páginas (scripts/build.mjs lo comprueba). */
 'use strict';
 
-var VERSION = '20261208c';
+var VERSION = '20261210b';
 var PREFIX = 'nud-';
 var STATIC = PREFIX + 'static-' + VERSION;
 
@@ -32,7 +32,7 @@ var VERSIONED = ['styles.css', 'states.js', 'sw-registro.js'].concat([
   'resumen-presupuestos-ui', 'dash-period', 'periodo-ui', 'inicio-ui', 'goals', 'objetivos-ui', 'categorias-ui', 'budgets', 'budget-alerts',
   'budget-compare', 'comparativa-ui', 'presupuestos-ui', 'recurrences', 'recurring-occurrences', 'pendientes-ui', 'recurrentes-ui', 'ficha',
   'cuentas-ui', 'transfers-ui', 'movimientos-ui', 'instalar', 'instalar-ui', 'offline-policy', 'offline-store', 'conexion', 'conexion-ui',
-  'actualizacion-ui', 'cola', 'cola-ui'
+  'actualizacion-ui', 'cola', 'cola-ui', 'simulador', 'simulations', 'simulador-ui'
 ].map(function (n) { return 'supabase/' + n + '.js'; })).map(function (f) { return f + '?v=' + VERSION; });
 
 /* Decide qué hacer con una petición (función pura: se prueba en tests/sw.test.mjs).

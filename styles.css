@@ -1654,3 +1654,37 @@ button.nav__item { width: 100%; background: transparent; border: 0; font: inheri
 .cola-err p { margin: var(--sp-1) 0 0; }
 .cola-sub { margin: var(--sp-4) 0 0; font-size: var(--text-secondary); color: var(--color-text-secondary); font-weight: var(--fw-medium); }
 .cola-empty { color: var(--color-text-secondary); }
+
+/* Informes · Simulador de gastos futuros (F14.1). La gráfica reutiliza .wc-* (con el escenario: continua; sin él: discontinua). */
+.sim-card { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.sim-intro { max-width: 72ch; margin: 0; }
+.sim-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-4); }
+.sim-bar__pick { min-width: 14rem; flex: 1 1 14rem; }
+.sim-bar__new { flex: 2 1 20rem; }
+.sim-bar__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sim-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.sim-inline .input { flex: 1 1 12rem; min-width: 0; }
+.sim-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.sim-items { list-style: none; margin: 0; padding: 0; display: grid; }
+.sim-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: var(--bw) solid var(--color-border); }
+.sim-item:first-child { border-top: 0; }
+.sim-item.is-editing { opacity: .55; }
+.sim-item__main { display: grid; gap: 2px; min-width: 0; }
+.sim-item__main > span:first-child { overflow-wrap: anywhere; }
+.sim-item__acts { display: flex; gap: var(--sp-1); flex: none; }
+.sim-form { display: grid; gap: var(--sp-3); padding-top: var(--sp-4); border-top: var(--bw) solid var(--color-border); }
+.sim-form__t { margin: 0; font-size: var(--text-secondary); font-weight: var(--fw-medium); }
+.sim-form .segmented { width: fit-content; }
+.sim-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--sp-3); }
+.sim-tile { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-4); border-radius: var(--radius-md); background: var(--color-surface-secondary); min-width: 0; }
+.sim-tile .meta { overflow-wrap: anywhere; }
+.sim-chart-t { margin: var(--sp-2) 0 0; font-size: var(--text-secondary); font-weight: var(--fw-medium); }
+.chart__grid line.sim-zero { stroke: var(--chart-axis); }
+.sim-note { margin: 0; }
+@media (max-width: 900px) { .sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sim-grid > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .sim-grid, .sim-grid2 { grid-template-columns: 1fr; } .sim-item { flex-wrap: wrap; } }
+@media (max-width: 600px) { #informes-sim .wc-x-odd { display: inline; } #informes-sim .sim-x-3 { display: none; } }   /* móvil: un mes de cada tres */
+.sim-months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+@media (max-width: 900px) { .sim-months { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sim-months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
